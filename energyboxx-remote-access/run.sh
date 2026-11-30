@@ -2,8 +2,8 @@
 # shellcheck shell=bash source=notify.sh
 source /app/notify.sh
 
-DEFAULT_SERVER="tunnel.grexxconnect.com"
-DEFAULT_PORT=7000
+DEFAULT_SERVER="ha.grexxconnect.com"
+DEFAULT_PORT=443
 # Shared and not secret: the tunnel server checks the per-home secret.
 TUNNEL_TOKEN="energyboxx-ha-tunnel"
 OPTIONS_FILE="${OPTIONS_FILE:-/data/options.json}"
@@ -101,6 +101,7 @@ cat > /tmp/frpc.toml <<TOML
 loginFailExit = false
 serverAddr = "${server}"
 serverPort = ${port}
+transport.protocol = "wss"
 auth.token = "${TUNNEL_TOKEN}"
 user = "${home}"
 metadatas.secret = "${secret}"
@@ -124,7 +125,7 @@ watch_frpc() {
     case "$line" in
       *"start proxy success"*)
         notified=""
-        bashio::log.info "Remote access is on: Energyboxx support can open this Home Assistant (a Home Assistant login is still required)."
+        bashio::log.info "Remote access is on: Energyboxx support can open this Home Assistant at https://${home}.${server} (a Home Assistant login is still required)."
         dismiss_notification
         ;;
       *"unknown home or wrong secret"* | *"may only register its own subdomain"*)
