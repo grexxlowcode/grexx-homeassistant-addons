@@ -232,6 +232,29 @@ def test_update_entity():
     assert create_dashboard.find_update_entity(Registry([])) == create_dashboard.FALLBACK_UPDATE_ENTITY
 
 
+def test_dashboard_icon():
+    import create_dashboard
+
+    class Lovelace:
+        def __init__(self, dashboards):
+            self.dashboards, self.sent = dashboards, []
+
+        def command(self, payload):
+            self.sent.append(payload)
+            return self.dashboards if payload["type"] == "lovelace/dashboards/list" else None
+
+    old = Lovelace([{"id": "eb", "url_path": create_dashboard.URL_PATH, "icon": "mdi:transmission-tower"}])
+    create_dashboard.ensure_dashboard(old)
+    assert old.sent[-1] == {"type": "lovelace/dashboards/update", "dashboard_id": "eb", "icon": create_dashboard.ICON}, \
+        "an existing dashboard gets the new icon"
+    same = Lovelace([{"id": "eb", "url_path": create_dashboard.URL_PATH, "icon": create_dashboard.ICON}])
+    create_dashboard.ensure_dashboard(same)
+    assert len(same.sent) == 1, "no update when the icon is already right"
+    new = Lovelace([])
+    create_dashboard.ensure_dashboard(new)
+    assert new.sent[-1]["type"] == "lovelace/dashboards/create" and new.sent[-1]["icon"] == create_dashboard.ICON
+
+
 def test_nginx_config():
     remote.NGINX_TEMPLATE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "nginx.conf")
     config = remote.nginx_config("http://homeassistant:8123")
