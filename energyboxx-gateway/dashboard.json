@@ -208,7 +208,7 @@
             },
             {
               "type": "markdown",
-              "content": "Shows whether a newer version of the Energyboxx Flow Params add-on is available.",
+              "content": "Shows whether a newer version of the Energyboxx add-on is available.",
               "grid_options": {
                 "columns": 12
               }

@@ -4,11 +4,12 @@
 ### Added
 - One add-on for everything, now called **Energyboxx**: measurements, community data and remote access.
 - A setup page (Open web UI, or Energyboxx in the sidebar) in Dutch and English with step-by-step instructions: paste the codes, pick sensors from dropdowns with live values, switch remote access on or off, and see live whether data flows.
-- Community data (from the Flow Params add-on): `sensor.community_*` sensors and the "Energyboxx Flow Params" dashboard, restored after a Home Assistant restart.
-- Remote access (from the Remote Access add-on), with frpc 0.72 from the frp releases, to match the tunnel server.
+- Community data (from the former Flow Params add-on): `sensor.community_*` sensors and the "Energyboxx Flow Params" dashboard, restored after a Home Assistant restart.
+- Remote access (from the former Remote Access add-on), with frpc 0.72 from the frp releases, to match the tunnel server.
 
 ### Removed
 - The inventory topic; the setup page replaces it.
+- The separate Energyboxx Flow Params and Energyboxx Remote Access add-ons are removed from this repository; this add-on replaces both.
 
 ### Changed
 - The add-on keeps running without a code, so the setup page can be used for the first setup.
