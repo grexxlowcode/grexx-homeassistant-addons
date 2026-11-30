@@ -74,6 +74,21 @@
   .group { border-top: 1px solid var(--line); padding-top: 4px; margin-top: 14px; }
   .group-title { display: flex; align-items: center; gap: 8px; font-weight: 650; margin: 12px 0 2px; }
   .group-title .ic { font-size: 18px; }
+
+  /* A home: coloured edge and badge. A measurement section inside it: a plain grey sub-card. */
+  .home-card { border: 1px solid var(--line); border-left: 6px solid var(--hc); border-radius: 14px; padding: 14px 16px; margin-top: 12px; background: color-mix(in srgb, var(--hc) 6%, var(--card)); }
+  .home-card + .ghost { margin-top: 8px; }
+  .badge-home { display: inline-flex; align-items: center; gap: 8px; font-weight: 700; font-size: 15px; }
+  .badge-home .sw { width: 14px; height: 14px; border-radius: 4px; background: var(--hc); flex: none; }
+  .home-tabs { position: sticky; top: 46px; z-index: 4; display: flex; gap: 8px; flex-wrap: wrap; padding: 10px 0; margin: 0 0 4px; background: var(--card); }
+  .home-tab { display: inline-flex; align-items: center; gap: 8px; border-radius: 999px; padding: 7px 14px; }
+  .home-tab .sw { width: 10px; height: 10px; border-radius: 50%; background: var(--hc); }
+  .home-tab.on { border-color: var(--hc); background: color-mix(in srgb, var(--hc) 16%, var(--card)); font-weight: 650; }
+  .editing { display: flex; align-items: center; gap: 10px; padding: 12px 16px; border-radius: 12px; border-left: 6px solid var(--hc); background: color-mix(in srgb, var(--hc) 14%, var(--card)); margin: 4px 0 6px; }
+  .editing small { color: var(--muted); font-weight: 400; }
+  .home-panel { border-left: 6px solid var(--hc); border-radius: 14px; padding: 2px 0 2px 14px; }
+  .sec { background: var(--soft); border-radius: 12px; padding: 4px 14px 8px; margin-top: 10px; }
+  .sec .group-title { margin-top: 10px; }
   .meas { display: grid; grid-template-columns: 220px 1fr; gap: 6px 14px; align-items: start; padding: 8px 0; }
   .meas .row-label { margin: 10px 0 0; color: var(--text); font-size: 14px; }
   .meas .row-label small { display: block; color: var(--muted); font-size: 12px; }
@@ -203,7 +218,7 @@ const T = {
     measLead: "Which sensor is which measurement. Empty choices use the Energy dashboard.",
     dashMissing: "The Energy dashboard is not set up yet. Set it up in Home Assistant (Settings → Dashboards → Energy) and most measurements fill in automatically.",
     dashMulti: "With more than one home the Energy dashboard is not used: choose the sensors per home.",
-    auto: "Automatic · {s}", notUsed: "Not used", addAnother: "+ add another", notFound: "not found",
+    auto: "Automatic · {s}", notUsed: "Not used", editingHint: "You are choosing the sensors of this home. Switch homes with the buttons above.", addAnother: "+ add another", notFound: "not found",
     groups: { electricity: "Electricity", gas: "Gas", solar: "Solar panels", battery: "Home battery", ev: "Electric car", heat: "Heat pump" },
     fields: {
       electricity_used: ["Used from the grid", "Meter or tariff 1 and 2"], electricity_delivered: ["Returned to the grid", "Meter or tariff 1 and 2"],
@@ -258,7 +273,7 @@ const T = {
     measLead: "Welke sensor welke meting is. Lege keuzes komen uit het Energie-dashboard.",
     dashMissing: "Het Energie-dashboard is nog niet ingesteld. Doe dat in Home Assistant (Instellingen → Dashboards → Energie), dan vullen de meeste metingen zich vanzelf.",
     dashMulti: "Met meer dan één woning wordt het Energie-dashboard niet gebruikt: kies de sensoren per woning.",
-    auto: "Automatisch · {s}", notUsed: "Niet gebruikt", addAnother: "+ nog een toevoegen", notFound: "niet gevonden",
+    auto: "Automatisch · {s}", notUsed: "Niet gebruikt", editingHint: "Je kiest nu de sensoren van deze woning. Wissel van woning met de knoppen hierboven.", addAnother: "+ nog een toevoegen", notFound: "niet gevonden",
     groups: { electricity: "Elektriciteit", gas: "Gas", solar: "Zonnepanelen", battery: "Thuisbatterij", ev: "Elektrische auto", heat: "Warmtepomp" },
     fields: {
       electricity_used: ["Verbruik van het net", "Meter of tarief 1 en 2"], electricity_delivered: ["Teruglevering aan het net", "Meter of tarief 1 en 2"],
@@ -305,6 +320,11 @@ const GROUPS = [
 
 let state = null;
 let homes = [];
+let selected = 0;
+const HOME_COLORS = ["#0b8f6a", "#7c4dff", "#f57c00", "#0277bd", "#c2185b", "#6d4c41"];
+const homeColor = (idx) => HOME_COLORS[idx % HOME_COLORS.length];
+const homeName = (idx) => (homes.length > 1 ? fmt(L.home, { n: idx + 1 }) : L.homeOne);
+function badge(idx) { return el("span", { class: "badge-home", style: `--hc:${homeColor(idx)}` }, el("span", { class: "sw" }), homeName(idx)); }
 
 function el(tag, attrs, ...children) {
   const node = document.createElement(tag);
@@ -396,12 +416,13 @@ function renderHomes() {
     const st = home.source === null ? null : state.status.homes[home.source];
     const pill = home.source === null ? el("span", { class: "pill" }, L.newHome)
       : el("span", { class: `pill ${st && st.connected ? "ok" : "err"}` }, st && st.connected ? L.connected : L.notConnected);
-    const head = el("div", { class: "home-head" }, el("h3", {}, homes.length > 1 ? fmt(L.home, { n: idx + 1 }) : L.homeOne), pill);
-    if (homes.length > 1) head.append(el("button", { class: "ghost", type: "button", onclick: () => { homes.splice(idx, 1); renderAll(); } }, L.remove));
+    const head = el("div", { class: "home-head" }, badge(idx), el("span", { class: "spacer" }), pill);
+    if (homes.length > 1) head.append(el("button", { class: "ghost", type: "button", onclick: () => { homes.splice(idx, 1); selected = Math.min(selected, homes.length - 1); renderAll(); } }, L.remove));
     const code = el("input", { type: "password", autocomplete: "off", placeholder: home.code_set ? L.codeSaved : L.codeEmpty });
     code.value = home.code;
     code.addEventListener("input", () => { home.code = code.value; });
-    return el("div", { class: idx ? "group" : "" }, head, el("label", { class: "f" }, el("span", {}, L.code), code));
+    if (homes.length === 1) return el("div", {}, head, el("label", { class: "f" }, el("span", {}, L.code), code));
+    return el("div", { class: "home-card", style: `--hc:${homeColor(idx)}` }, head, el("label", { class: "f" }, el("span", {}, L.code), code));
   }));
 }
 
@@ -411,15 +432,18 @@ function renderMeasurements() {
   if (homes.length > 1) call.append(el("div", { class: "callout" }, "ℹ️", el("span", {}, L.dashMulti)));
   else if (!state.dashboard_configured) call.append(el("div", { class: "callout warn" }, "💡", el("span", {}, L.dashMissing)));
   const box = document.getElementById("meas");
-  box.replaceChildren(...homes.map((home, idx) => {
-    const wrap = el("div", {});
-    if (homes.length > 1) wrap.append(el("h3", {}, fmt(L.home, { n: idx + 1 })));
-    GROUPS.forEach(([g, icon, fields]) => {
-      wrap.append(el("div", { class: "group" }, el("div", { class: "group-title" }, el("span", { class: "ic" }, icon), L.groups[g]), fields.map((f) => measRow(home, f))));
-    });
-    wrap.append(el("p", { class: "lead", style: "margin-top:12px" }, L.pairNote));
-    return wrap;
-  }));
+  selected = Math.min(selected, homes.length - 1);
+  const home = homes[selected];
+  const sections = GROUPS.map(([g, icon, fields]) =>
+    el("div", { class: "sec" }, el("div", { class: "group-title" }, el("span", { class: "ic" }, icon), L.groups[g]), fields.map((f) => measRow(home, f))));
+  const note = el("p", { class: "lead", style: "margin-top:12px" }, L.pairNote);
+  if (homes.length === 1) { box.replaceChildren(...sections, note); return; }
+  const tabs = el("div", { class: "home-tabs", role: "tablist" }, homes.map((_, idx) => el("button", {
+    type: "button", role: "tab", "aria-selected": String(idx === selected), class: "home-tab" + (idx === selected ? " on" : ""),
+    style: `--hc:${homeColor(idx)}`, onclick: () => { selected = idx; renderMeasurements(); },
+  }, el("span", { class: "sw" }), homeName(idx))));
+  const editing = el("div", { class: "editing", style: `--hc:${homeColor(selected)}` }, badge(selected), el("small", {}, L.editingHint));
+  box.replaceChildren(tabs, el("div", { class: "home-panel", style: `--hc:${homeColor(selected)}` }, editing, ...sections, note));
 }
 
 function renderRemote() {
@@ -475,7 +499,7 @@ async function waitForRestart() {
   setMsg(L.slow, "ok");
 }
 
-document.getElementById("add-home").addEventListener("click", () => { homes.push({ source: null, code: "", code_set: false, choices: emptyChoices() }); renderAll(); });
+document.getElementById("add-home").addEventListener("click", () => { homes.push({ source: null, code: "", code_set: false, choices: emptyChoices() }); selected = homes.length - 1; renderAll(); });
 
 document.getElementById("save").addEventListener("click", async () => {
   const usedHomes = homes.filter((h) => h.code.trim() || h.code_set);
