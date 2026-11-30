@@ -2,7 +2,7 @@
 # shellcheck shell=bash source=notify.sh
 source /app/notify.sh
 
-DEFAULT_SERVER="tunnel.grexxconnect.com"
+DEFAULT_SERVER="ha.grexxconnect.com"
 DEFAULT_PORT=7000
 # Shared and not secret: the tunnel server checks the per-home secret.
 TUNNEL_TOKEN="energyboxx-ha-tunnel"
