@@ -1,0 +1,509 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Energyboxx</title>
+<style>
+  :root {
+    --bg: #f4f6f8; --card: #ffffff; --text: #1d2329; --muted: #66707a; --line: #e3e7eb; --soft: #f0f3f6;
+    --brand: #0b8f6a; --brand-soft: #e3f4ee; --accent: #0277bd;
+    --ok: #1e8e3e; --ok-soft: #e6f4ea; --warn: #b26a00; --warn-soft: #fff4e0; --err: #c5221f; --err-soft: #fce8e6;
+    --shadow: 0 1px 2px rgba(16, 24, 32, .06), 0 4px 16px rgba(16, 24, 32, .05);
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #101418; --card: #181e24; --text: #e6eaee; --muted: #9aa4ae; --line: #2a333c; --soft: #1f262e;
+      --brand: #3ccf9e; --brand-soft: #16302a; --accent: #4fc3f7;
+      --ok: #5bd17f; --ok-soft: #173023; --warn: #ffb74d; --warn-soft: #33270f; --err: #ff8a80; --err-soft: #3a1b1a;
+      --shadow: none;
+    }
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 15px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+  .wrap { max-width: 920px; margin: 0 auto; padding: 20px 16px 120px; }
+
+  header.hero { display: flex; gap: 16px; align-items: center; margin: 4px 0 18px; }
+  header.hero img { width: 52px; height: 52px; border-radius: 14px; box-shadow: var(--shadow); background: var(--card); }
+  header.hero h1 { margin: 0; font-size: 24px; font-weight: 650; letter-spacing: -.01em; }
+  header.hero p { margin: 2px 0 0; color: var(--muted); }
+
+  .status { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(220px, 100%), 1fr)); gap: 12px; margin-bottom: 18px; }
+  .tile { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 14px 16px; box-shadow: var(--shadow); }
+  .tile .k { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--muted); }
+  .tile .v { font-size: 16px; font-weight: 600; margin-top: 4px; }
+  .tile .v::first-letter, .pill::first-letter { text-transform: uppercase; }
+  .tile .s { font-size: 13px; color: var(--muted); margin-top: 2px; }
+  .dot { width: 9px; height: 9px; border-radius: 50%; background: var(--line); flex: none; }
+  .dot.ok { background: var(--ok); box-shadow: 0 0 0 3px var(--ok-soft); }
+  .dot.warn { background: var(--warn); box-shadow: 0 0 0 3px var(--warn-soft); }
+  .dot.err { background: var(--err); box-shadow: 0 0 0 3px var(--err-soft); }
+
+  nav.tabs { position: sticky; top: 0; z-index: 5; display: flex; gap: 4px; overflow-x: auto; padding: 8px 0; margin-bottom: 8px; background: var(--bg); }
+  nav.tabs a { white-space: nowrap; text-decoration: none; color: var(--muted); padding: 6px 12px; border-radius: 999px; font-size: 14px; }
+  nav.tabs a:hover { background: var(--soft); color: var(--text); }
+
+  section { scroll-margin-top: 56px; margin-bottom: 18px; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 20px; box-shadow: var(--shadow); }
+  .card + .card { margin-top: 12px; }
+  h2 { font-size: 18px; font-weight: 650; margin: 0 0 4px; display: flex; align-items: center; gap: 10px; }
+  h2 .num { display: inline-grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; background: var(--brand-soft); color: var(--brand); font-size: 14px; font-weight: 700; }
+  h3 { font-size: 15px; font-weight: 650; margin: 18px 0 6px; }
+  .lead { color: var(--muted); margin: 0 0 14px; }
+
+  ol.steps { list-style: none; counter-reset: s; margin: 0; padding: 0; }
+  ol.steps li { counter-increment: s; position: relative; padding: 0 0 14px 42px; }
+  ol.steps li::before { content: counter(s); position: absolute; left: 0; top: 0; width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; background: var(--brand); color: #fff; font-weight: 700; font-size: 14px; }
+  ol.steps li:not(:last-child)::after { content: ""; position: absolute; left: 13px; top: 30px; bottom: 4px; width: 2px; background: var(--line); }
+  ol.steps b { display: block; }
+  ol.steps span { color: var(--muted); }
+
+  label.f { display: block; margin: 12px 0 0; }
+  label.f > span, .row-label { display: block; font-size: 13px; color: var(--muted); margin-bottom: 5px; }
+  input[type=password], input[type=text], select {
+    width: 100%; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--card); color: var(--text); font: inherit;
+  }
+  input:focus, select:focus { outline: 2px solid var(--accent); outline-offset: 1px; border-color: transparent; }
+  .home-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  .pill { font-size: 12px; padding: 3px 10px; border-radius: 999px; background: var(--soft); color: var(--muted); white-space: nowrap; }
+  .pill.ok { background: var(--ok-soft); color: var(--ok); }
+  .pill.warn { background: var(--warn-soft); color: var(--warn); }
+  .pill.err { background: var(--err-soft); color: var(--err); }
+
+  .group { border-top: 1px solid var(--line); padding-top: 4px; margin-top: 14px; }
+  .group-title { display: flex; align-items: center; gap: 8px; font-weight: 650; margin: 12px 0 2px; }
+  .group-title .ic { font-size: 18px; }
+  .meas { display: grid; grid-template-columns: 220px 1fr; gap: 6px 14px; align-items: start; padding: 8px 0; }
+  .meas .row-label { margin: 10px 0 0; color: var(--text); font-size: 14px; }
+  .meas .row-label small { display: block; color: var(--muted); font-size: 12px; }
+  .slots { display: grid; gap: 6px; min-width: 0; }
+  .meas > *, .card, section { min-width: 0; }
+  select { max-width: 100%; text-overflow: ellipsis; }
+  .slot { display: flex; gap: 6px; align-items: center; }
+  .slot select { flex: 1; min-width: 0; }
+  .live { font-variant-numeric: tabular-nums; font-size: 13px; color: var(--muted); min-width: 92px; text-align: right; }
+  @media (max-width: 640px) { .meas { grid-template-columns: 1fr; } .meas .row-label { margin: 0; } .live { min-width: 0; } }
+
+  button { font: inherit; border-radius: 10px; border: 1px solid var(--line); background: var(--card); color: var(--text); padding: 8px 14px; cursor: pointer; }
+  button:hover { background: var(--soft); }
+  button.primary { background: var(--brand); border-color: var(--brand); color: #fff; font-weight: 600; padding: 10px 20px; }
+  button.primary:hover { filter: brightness(1.05); background: var(--brand); }
+  button.ghost { border: none; background: none; color: var(--accent); padding: 6px 2px; }
+  button.icon { padding: 6px 10px; }
+
+  .switch { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 4px 0; }
+  .switch input { appearance: none; width: 44px; height: 26px; border-radius: 13px; background: var(--line); position: relative; cursor: pointer; flex: none; transition: background .15s; }
+  .switch input::after { content: ""; position: absolute; top: 3px; left: 3px; width: 20px; height: 20px; border-radius: 50%; background: #fff; transition: left .15s; box-shadow: 0 1px 2px rgba(0,0,0,.25); }
+  .switch input:checked { background: var(--brand); }
+  .switch input:checked::after { left: 21px; }
+
+  .callout { display: flex; gap: 10px; padding: 12px 14px; border-radius: 12px; background: var(--soft); margin-top: 12px; font-size: 14px; }
+  .callout.warn { background: var(--warn-soft); }
+  .callout.ok { background: var(--ok-soft); }
+  .url { display: flex; gap: 8px; align-items: center; margin-top: 10px; }
+  .url code { flex: 1; padding: 10px 12px; border-radius: 10px; background: var(--soft); overflow-wrap: anywhere; font-size: 13px; }
+  ul.checks { margin: 8px 0 0; padding-left: 20px; color: var(--muted); }
+  details { border-top: 1px solid var(--line); padding: 10px 0; }
+  details summary { cursor: pointer; font-weight: 600; }
+  details p { color: var(--muted); margin: 6px 0 0; }
+
+  .savebar { position: fixed; left: 0; right: 0; bottom: 0; z-index: 10; background: color-mix(in srgb, var(--card) 92%, transparent); backdrop-filter: blur(8px); border-top: 1px solid var(--line); }
+  .savebar .in { max-width: 920px; margin: 0 auto; padding: 12px 16px; display: flex; align-items: center; gap: 14px; }
+  #msg { font-size: 14px; color: var(--muted); }
+  #msg.err { color: var(--err); } #msg.ok { color: var(--ok); }
+  .spacer { flex: 1; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="hero">
+    <img src="icon.png" alt="">
+    <div><h1>Energyboxx</h1><p data-t="tagline"></p></div>
+  </header>
+
+  <div class="status" id="status"></div>
+
+  <nav class="tabs" id="tabs"></nav>
+
+  <section id="start" class="card">
+    <h2 data-t="startTitle"></h2>
+    <p class="lead" data-t="startLead"></p>
+    <ol class="steps" id="steps"></ol>
+  </section>
+
+  <section id="connect">
+    <div class="card">
+      <h2><span class="num">1</span><span data-t="connectTitle"></span></h2>
+      <p class="lead" data-t="connectLead"></p>
+      <div id="homes"></div>
+      <button class="ghost" id="add-home" type="button" data-t="addHome"></button>
+    </div>
+  </section>
+
+  <section id="measurements">
+    <div class="card">
+      <h2><span class="num">2</span><span data-t="measTitle"></span></h2>
+      <p class="lead" data-t="measLead"></p>
+      <div id="dash-callout"></div>
+      <div id="meas"></div>
+    </div>
+  </section>
+
+  <section id="community">
+    <div class="card">
+      <h2><span class="num">3</span><span data-t="commTitle"></span></h2>
+      <p class="lead" data-t="commLead"></p>
+      <label class="switch"><span data-t="flip"></span><input type="checkbox" id="flip"></label>
+    </div>
+  </section>
+
+  <section id="remote">
+    <div class="card">
+      <h2><span class="num">4</span><span data-t="remoteTitle"></span></h2>
+      <p class="lead" data-t="remoteLead"></p>
+      <label class="switch"><span data-t="remoteOn"></span><input type="checkbox" id="remote-on"></label>
+      <label class="f"><span data-t="remoteCode"></span><input type="password" id="remote-code" autocomplete="off"></label>
+      <div id="remote-state"></div>
+      <ul class="checks" id="remote-safety"></ul>
+    </div>
+  </section>
+
+  <section id="help">
+    <div class="card">
+      <h2 data-t="helpTitle"></h2>
+      <div id="faq"></div>
+    </div>
+  </section>
+</div>
+
+<div class="savebar"><div class="in">
+  <span id="msg" role="status"></span><span class="spacer"></span>
+  <button class="primary" id="save" type="button" data-t="save"></button>
+</div></div>
+
+<script>
+"use strict";
+const T = {
+  en: {
+    tagline: "Connect this Home Assistant to your Energyboxx energy community.",
+    tabs: { start: "Get started", connect: "Connection", measurements: "Measurements", community: "Community", remote: "Remote access", help: "Help" },
+    startTitle: "Get started",
+    startLead: "Set up everything on this page; you do not need the add-on's Configuration tab.",
+    steps: [
+      ["Copy your codes", "Open your home on the Energyboxx platform and copy the connection code (and, if you want remote support, the remote access code)."],
+      ["Paste the connection code", "Under Connection below. One Home Assistant for several homes? Add a home per code."],
+      ["Set up the Energy dashboard", "In Home Assistant: Settings → Dashboards → Energy. Your meters, solar panels and battery are then recognised automatically."],
+      ["Check the measurements", "Every measurement shows its sensor and current value. Choose the EV charger and heat pump yourself."],
+      ["Save", "The add-on restarts and starts sending. The tiles at the top show when data flows."],
+    ],
+    connectTitle: "Connection",
+    connectLead: "The connection code links this Home Assistant to your home on the Energyboxx platform.",
+    homeOne: "Your home", home: "Home {n}", newHome: "new", connected: "connected", notConnected: "not connected",
+    code: "Connection code", codeSaved: "Saved · paste a new code to replace it", codeEmpty: "Paste the connection code from the Energyboxx platform",
+    remove: "Remove", addHome: "+ This Home Assistant also serves another Energyboxx home",
+    measTitle: "Measurements",
+    measLead: "Which sensor is which measurement. Empty choices use the Energy dashboard.",
+    dashMissing: "The Energy dashboard is not set up yet. Set it up in Home Assistant (Settings → Dashboards → Energy) and most measurements fill in automatically.",
+    dashMulti: "With more than one home the Energy dashboard is not used: choose the sensors per home.",
+    auto: "Automatic · {s}", notUsed: "Not used", addAnother: "+ add another", notFound: "not found",
+    groups: { electricity: "Electricity", gas: "Gas", solar: "Solar panels", battery: "Home battery", ev: "Electric car", heat: "Heat pump" },
+    fields: {
+      electricity_used: ["Used from the grid", "Meter or tariff 1 and 2"], electricity_delivered: ["Returned to the grid", "Meter or tariff 1 and 2"],
+      power: ["Power from the grid", "Live, in W"], power_export: ["Power to the grid", "Live, in W"], gas: ["Gas meter", ""],
+      solar: ["Solar power", "Live, in W"], battery_in: ["Charging", "Live, in W"], battery_out: ["Discharging", "Live, in W"],
+      battery_soc: ["Charge level", "%"], ev_in: ["Charging", "Live, in W"], ev_out: ["Discharging", "Vehicle-to-grid"], heat_pump: ["Power", "Live, in W"],
+    },
+    pairNote: "Grid power and battery charging/discharging are set as a pair.",
+    commTitle: "Community",
+    commLead: "Your community's live power flow and prices appear as sensors and on the \"Energyboxx Flow Params\" dashboard in the sidebar.",
+    flip: "Show the community result as positive when the community exports",
+    remoteTitle: "Remote access",
+    remoteLead: "Lets the Energyboxx support team open this Home Assistant when you ask for help.",
+    remoteOn: "Allow remote access", remoteCode: "Remote access code",
+    remoteSafety: ["The connection goes out from your home; nothing is opened on your router.", "Only the Energyboxx support team can reach it, from our own network.", "Home Assistant still asks for a login.", "Switch it off here at any time."],
+    remoteStatus: { off: "Off", waiting: "Starting…", on: "On", rejected: "Code rejected", unreachable: "Cannot reach Energyboxx", refused: "Stopped for your safety", error: "Error" },
+    refused: { trusted_networks: "Home Assistant lets this add-on's network log in without a password (trusted_networks). Remove it and restart Home Assistant.", onboarding: "Finish setting up Home Assistant first." },
+    supportUrl: "Support address",
+    tiles: { meas: "Measurements", comm: "Community data", remote: "Remote access" },
+    sending: "{n} measurements · last sent {t}", notSending: "Not sending yet", noHome: "Not set up",
+    receiving: "{n} sensors · updated {t}", waitingComm: "Waiting for data", noComm: "Not in a community code",
+    ago: { now: "just now", s: "{n} s ago", m: "{n} min ago", h: "{n} h ago" },
+    helpTitle: "Help",
+    faq: [
+      ["Nothing arrives on the platform", "Check that the Measurements tile says \"connected\" and shows a recent time. If not, copy the connection code again from the platform and save."],
+      ["A measurement shows the wrong value", "Pick a different sensor under Measurements; the current value next to each choice helps. Energy is in kWh, power in W."],
+      ["My Energy dashboard has more meters", "The first two grid meters are sent as tariff 1 and 2. A second gas meter or water is not sent."],
+      ["Remote access says the code was rejected", "Copy the remote access code again from the platform. Still rejected? Contact Energyboxx support."],
+      ["Remote access stopped for my safety", "Home Assistant lets this add-on in without a password (trusted_networks) or is not set up yet. Fix that, then restart the add-on."],
+    ],
+    save: "Save and restart", saving: "Saving…", saved: "Saved. Restarting…", restarted: "Saved and restarted.", slow: "Saved. Still restarting; reload in a moment.",
+    copy: "Copy", copied: "Copied", loadFail: "Could not load the setup: {e}", saveFail: "Saving failed: {e}",
+  },
+  nl: {
+    tagline: "Koppel deze Home Assistant aan je Energyboxx-energiegemeenschap.",
+    tabs: { start: "Aan de slag", connect: "Koppeling", measurements: "Metingen", community: "Gemeenschap", remote: "Toegang op afstand", help: "Hulp" },
+    startTitle: "Aan de slag",
+    startLead: "Je stelt alles op deze pagina in; het tabblad Configuratie van de add-on heb je niet nodig.",
+    steps: [
+      ["Kopieer je codes", "Open je woning op het Energyboxx-platform en kopieer de koppelcode (en, als je hulp op afstand wilt, de toegangscode)."],
+      ["Plak de koppelcode", "Hieronder bij Koppeling. Eén Home Assistant voor meerdere woningen? Voeg per code een woning toe."],
+      ["Stel het Energie-dashboard in", "In Home Assistant: Instellingen → Dashboards → Energie. Je meters, zonnepanelen en batterij worden dan automatisch herkend."],
+      ["Controleer de metingen", "Bij elke meting zie je de sensor en de huidige waarde. Kies de laadpaal en warmtepomp zelf."],
+      ["Opslaan", "De add-on herstart en begint te versturen. De tegels bovenaan laten zien wanneer er data loopt."],
+    ],
+    connectTitle: "Koppeling",
+    connectLead: "De koppelcode verbindt deze Home Assistant met je woning op het Energyboxx-platform.",
+    homeOne: "Je woning", home: "Woning {n}", newHome: "nieuw", connected: "verbonden", notConnected: "niet verbonden",
+    code: "Koppelcode", codeSaved: "Opgeslagen · plak een nieuwe code om te vervangen", codeEmpty: "Plak de koppelcode van het Energyboxx-platform",
+    remove: "Verwijderen", addHome: "+ Deze Home Assistant bedient ook een andere Energyboxx-woning",
+    measTitle: "Metingen",
+    measLead: "Welke sensor welke meting is. Lege keuzes komen uit het Energie-dashboard.",
+    dashMissing: "Het Energie-dashboard is nog niet ingesteld. Doe dat in Home Assistant (Instellingen → Dashboards → Energie), dan vullen de meeste metingen zich vanzelf.",
+    dashMulti: "Met meer dan één woning wordt het Energie-dashboard niet gebruikt: kies de sensoren per woning.",
+    auto: "Automatisch · {s}", notUsed: "Niet gebruikt", addAnother: "+ nog een toevoegen", notFound: "niet gevonden",
+    groups: { electricity: "Elektriciteit", gas: "Gas", solar: "Zonnepanelen", battery: "Thuisbatterij", ev: "Elektrische auto", heat: "Warmtepomp" },
+    fields: {
+      electricity_used: ["Verbruik van het net", "Meter of tarief 1 en 2"], electricity_delivered: ["Teruglevering aan het net", "Meter of tarief 1 en 2"],
+      power: ["Vermogen van het net", "Live, in W"], power_export: ["Vermogen naar het net", "Live, in W"], gas: ["Gasmeter", ""],
+      solar: ["Zonnevermogen", "Live, in W"], battery_in: ["Laden", "Live, in W"], battery_out: ["Ontladen", "Live, in W"],
+      battery_soc: ["Laadniveau", "%"], ev_in: ["Laden", "Live, in W"], ev_out: ["Ontladen", "Vehicle-to-grid"], heat_pump: ["Vermogen", "Live, in W"],
+    },
+    pairNote: "Netvermogen en batterij laden/ontladen stel je als paar in.",
+    commTitle: "Gemeenschap",
+    commLead: "De live energiestroom en prijzen van je gemeenschap verschijnen als sensoren en op het dashboard \"Energyboxx Flow Params\" in de zijbalk.",
+    flip: "Toon het gemeenschapsresultaat positief als de gemeenschap teruglevert",
+    remoteTitle: "Toegang op afstand",
+    remoteLead: "Laat het Energyboxx-supportteam deze Home Assistant openen als je om hulp vraagt.",
+    remoteOn: "Toegang op afstand toestaan", remoteCode: "Toegangscode",
+    remoteSafety: ["De verbinding gaat van jouw huis naar buiten; er wordt niets opengezet op je router.", "Alleen het Energyboxx-supportteam kan erbij, vanaf ons eigen netwerk.", "Home Assistant vraagt nog steeds om in te loggen.", "Je zet het hier op elk moment uit."],
+    remoteStatus: { off: "Uit", waiting: "Bezig met starten…", on: "Aan", rejected: "Code geweigerd", unreachable: "Energyboxx niet bereikbaar", refused: "Gestopt voor je veiligheid", error: "Fout" },
+    refused: { trusted_networks: "Home Assistant laat het netwerk van deze add-on zonder wachtwoord binnen (trusted_networks). Haal dat weg en herstart Home Assistant.", onboarding: "Rond eerst de installatie van Home Assistant af." },
+    supportUrl: "Supportadres",
+    tiles: { meas: "Metingen", comm: "Gemeenschapsdata", remote: "Toegang op afstand" },
+    sending: "{n} metingen · laatst verstuurd {t}", notSending: "Nog niets verstuurd", noHome: "Niet ingesteld",
+    receiving: "{n} sensoren · bijgewerkt {t}", waitingComm: "Wacht op data", noComm: "Geen gemeenschap in de koppelcode",
+    ago: { now: "zojuist", s: "{n} s geleden", m: "{n} min geleden", h: "{n} uur geleden" },
+    helpTitle: "Hulp",
+    faq: [
+      ["Er komt niets aan op het platform", "Controleer of de tegel Metingen \"verbonden\" zegt en een recente tijd toont. Zo niet: kopieer de koppelcode opnieuw van het platform en sla op."],
+      ["Een meting toont een verkeerde waarde", "Kies bij Metingen een andere sensor; de huidige waarde naast elke keuze helpt. Energie is in kWh, vermogen in W."],
+      ["Mijn Energie-dashboard heeft meer meters", "De eerste twee netmeters gaan als tarief 1 en 2. Een tweede gasmeter of water wordt niet verstuurd."],
+      ["Toegang op afstand zegt dat de code is geweigerd", "Kopieer de toegangscode opnieuw van het platform. Nog steeds geweigerd? Neem contact op met Energyboxx-support."],
+      ["Toegang op afstand is gestopt voor mijn veiligheid", "Home Assistant laat deze add-on zonder wachtwoord binnen (trusted_networks) of is nog niet ingesteld. Los dat op en herstart de add-on."],
+    ],
+    save: "Opslaan en herstarten", saving: "Opslaan…", saved: "Opgeslagen. Herstarten…", restarted: "Opgeslagen en herstart.", slow: "Opgeslagen. Nog bezig met herstarten; laad zo opnieuw.",
+    copy: "Kopiëren", copied: "Gekopieerd", loadFail: "Kon de instellingen niet laden: {e}", saveFail: "Opslaan mislukt: {e}",
+  },
+};
+const LANG = new URLSearchParams(location.search).get("lang") || navigator.language || "en";
+const L = T[LANG.toLowerCase().startsWith("nl") ? "nl" : "en"];
+document.documentElement.lang = L === T.nl ? "nl" : "en";
+const fmt = (s, v) => s.replace(/\{(\w+)\}/g, (_, k) => (v && k in v ? v[k] : ""));
+const GROUPS = [
+  ["electricity", "⚡", ["electricity_used", "electricity_delivered", "power", "power_export"]],
+  ["gas", "🔥", ["gas"]], ["solar", "☀️", ["solar"]], ["battery", "🔋", ["battery_in", "battery_out", "battery_soc"]],
+  ["ev", "🚗", ["ev_in", "ev_out"]], ["heat", "♨️", ["heat_pump"]],
+];
+
+let state = null;
+let homes = [];
+
+function el(tag, attrs, ...children) {
+  const node = document.createElement(tag);
+  Object.entries(attrs || {}).forEach(([k, v]) => {
+    if (k === "class") node.className = v; else if (k.startsWith("on")) node.addEventListener(k.slice(2), v); else node.setAttribute(k, v);
+  });
+  children.flat().forEach((c) => node.append(c instanceof Node ? c : document.createTextNode(String(c))));
+  return node;
+}
+
+function ago(ts) {
+  if (!ts) return "";
+  const d = Math.max(0, Math.round(state.status.now - ts));
+  if (d < 5) return L.ago.now;
+  if (d < 60) return fmt(L.ago.s, { n: d });
+  if (d < 3600) return fmt(L.ago.m, { n: Math.round(d / 60) });
+  return fmt(L.ago.h, { n: Math.round(d / 3600) });
+}
+
+function sensor(kind, id) { return (state.sensors[kind] || []).find((s) => s.entity_id === id); }
+function optionText(kind, id) {
+  const s = sensor(kind, id);
+  return s ? `${s.name}  ·  ${s.state} ${s.unit}` : `${id} (${L.notFound})`;
+}
+
+function translateStatic() {
+  document.querySelectorAll("[data-t]").forEach((n) => { n.textContent = L[n.dataset.t]; });
+  document.getElementById("tabs").replaceChildren(...Object.entries(L.tabs).map(([id, label]) => el("a", { href: `#${id}` }, label)));
+  document.getElementById("steps").replaceChildren(...L.steps.map(([b, s]) => el("li", {}, el("b", {}, b), el("span", {}, s))));
+  document.getElementById("remote-safety").replaceChildren(...L.remoteSafety.map((s) => el("li", {}, s)));
+  document.getElementById("faq").replaceChildren(...L.faq.map(([q, a]) => el("details", {}, el("summary", {}, q), el("p", {}, a))));
+}
+
+function tile(label, level, value, sub) {
+  return el("div", { class: "tile" }, el("div", { class: "k" }, el("span", { class: `dot ${level}` }), label), el("div", { class: "v" }, value), el("div", { class: "s" }, sub || ""));
+}
+
+function renderStatus() {
+  const st = state.status;
+  const hs = st.homes;
+  let meas;
+  if (!hs.length) meas = tile(L.tiles.meas, "", L.noHome, "");
+  else {
+    const allOk = hs.every((h) => h.connected), any = hs.some((h) => h.last_sent);
+    const n = hs.reduce((a, h) => a + h.measurements, 0);
+    const last = Math.max(...hs.map((h) => h.last_sent || 0));
+    meas = tile(L.tiles.meas, allOk && any ? "ok" : allOk ? "warn" : "err", allOk ? L.connected : L.notConnected,
+      any ? fmt(L.sending, { n, t: ago(last) }) : L.notSending);
+  }
+  const c = st.community;
+  const comm = !c.enabled ? tile(L.tiles.comm, "", L.noComm, "")
+    : tile(L.tiles.comm, c.last_message ? "ok" : "warn", c.last_message ? L.connected : L.waitingComm, c.last_message ? fmt(L.receiving, { n: c.sensors, t: ago(c.last_message) }) : "");
+  const r = st.remote;
+  const level = { on: "ok", waiting: "warn", unreachable: "warn", rejected: "err", refused: "err", error: "err" }[r.status] || "";
+  const remote = tile(L.tiles.remote, level, L.remoteStatus[r.status] || r.status, r.status === "on" ? r.url.replace("https://", "") : "");
+  document.getElementById("status").replaceChildren(meas, comm, remote);
+}
+
+function slotSelect(home, f, i) {
+  const kind = state.fieldsByName[f].kind;
+  const auto = homes.length === 1 && (state.dashboard[f] || [])[i];
+  const sel = el("select", { "aria-label": `${L.fields[f][0]} ${i + 1}` }, el("option", { value: "" }, auto ? fmt(L.auto, { s: optionText(kind, auto) }) : L.notUsed));
+  const picked = home.choices[f][i] || "";
+  if (picked && !sensor(kind, picked)) sel.append(el("option", { value: picked }, optionText(kind, picked)));
+  (state.sensors[kind] || []).forEach((s) => sel.append(el("option", { value: s.entity_id }, optionText(kind, s.entity_id))));
+  sel.value = picked;
+  sel.addEventListener("change", () => { home.choices[f][i] = sel.value; });
+  return sel;
+}
+
+function measRow(home, f) {
+  const meta = state.fieldsByName[f];
+  const values = home.choices[f];
+  const count = meta.max ? meta.max : Math.max(values.length, 1);
+  const slots = el("div", { class: "slots" });
+  for (let i = 0; i < count; i += 1) {
+    const slot = el("div", { class: "slot" }, slotSelect(home, f, i));
+    if (!meta.max && count > 1) slot.append(el("button", { class: "icon", type: "button", title: L.remove, onclick: () => { values.splice(i, 1); renderMeasurements(); } }, "×"));
+    slots.append(slot);
+  }
+  if (!meta.max) slots.append(el("div", {}, el("button", { class: "ghost", type: "button", onclick: () => { values.push(""); renderMeasurements(); } }, L.addAnother)));
+  const [label, hint] = L.fields[f];
+  return el("div", { class: "meas" }, el("div", { class: "row-label" }, label, hint ? el("small", {}, hint) : ""), slots);
+}
+
+function renderHomes() {
+  const box = document.getElementById("homes");
+  box.replaceChildren(...homes.map((home, idx) => {
+    const st = home.source === null ? null : state.status.homes[home.source];
+    const pill = home.source === null ? el("span", { class: "pill" }, L.newHome)
+      : el("span", { class: `pill ${st && st.connected ? "ok" : "err"}` }, st && st.connected ? L.connected : L.notConnected);
+    const head = el("div", { class: "home-head" }, el("h3", {}, homes.length > 1 ? fmt(L.home, { n: idx + 1 }) : L.homeOne), pill);
+    if (homes.length > 1) head.append(el("button", { class: "ghost", type: "button", onclick: () => { homes.splice(idx, 1); renderAll(); } }, L.remove));
+    const code = el("input", { type: "password", autocomplete: "off", placeholder: home.code_set ? L.codeSaved : L.codeEmpty });
+    code.value = home.code;
+    code.addEventListener("input", () => { home.code = code.value; });
+    return el("div", { class: idx ? "group" : "" }, head, el("label", { class: "f" }, el("span", {}, L.code), code));
+  }));
+}
+
+function renderMeasurements() {
+  const call = document.getElementById("dash-callout");
+  call.replaceChildren();
+  if (homes.length > 1) call.append(el("div", { class: "callout" }, "ℹ️", el("span", {}, L.dashMulti)));
+  else if (!state.dashboard_configured) call.append(el("div", { class: "callout warn" }, "💡", el("span", {}, L.dashMissing)));
+  const box = document.getElementById("meas");
+  box.replaceChildren(...homes.map((home, idx) => {
+    const wrap = el("div", {});
+    if (homes.length > 1) wrap.append(el("h3", {}, fmt(L.home, { n: idx + 1 })));
+    GROUPS.forEach(([g, icon, fields]) => {
+      wrap.append(el("div", { class: "group" }, el("div", { class: "group-title" }, el("span", { class: "ic" }, icon), L.groups[g]), fields.map((f) => measRow(home, f))));
+    });
+    wrap.append(el("p", { class: "lead", style: "margin-top:12px" }, L.pairNote));
+    return wrap;
+  }));
+}
+
+function renderRemote() {
+  const r = state.status.remote;
+  const box = document.getElementById("remote-state");
+  box.replaceChildren();
+  if (r.status === "off") return;
+  const level = { on: "ok", refused: "warn", rejected: "warn", error: "warn" }[r.status] || "";
+  let text = L.remoteStatus[r.status] || r.status;
+  if (r.status === "refused" && L.refused[r.detail]) text += ": " + L.refused[r.detail];
+  else if (r.detail) text += ": " + r.detail;
+  box.append(el("div", { class: `callout ${level}` }, el("span", {}, text)));
+  if (r.url) {
+    const btn = el("button", { type: "button", onclick: async () => { try { await navigator.clipboard.writeText(r.url); btn.textContent = L.copied; } catch (e) { /* clipboard blocked in iframe */ } } }, L.copy);
+    box.append(el("div", { class: "url" }, el("span", { class: "row-label", style: "margin:0" }, L.supportUrl), el("code", {}, r.url), btn));
+  }
+}
+
+function renderAll() { renderStatus(); renderHomes(); renderMeasurements(); renderRemote(); }
+
+function setMsg(text, kind) { const m = document.getElementById("msg"); m.textContent = text; m.className = kind || ""; }
+function emptyChoices() { return Object.fromEntries(state.fields.map((f) => [f.field, []])); }
+
+async function fetchState() {
+  const res = await fetch("api/state", { cache: "no-store" });
+  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  const s = await res.json();
+  s.fieldsByName = Object.fromEntries(s.fields.map((f) => [f.field, f]));
+  return s;
+}
+
+async function load() {
+  state = await fetchState();
+  homes = state.homes.length
+    ? state.homes.map((h, i) => ({ source: i, code: "", code_set: h.code_set, choices: Object.assign(emptyChoices(), h.choices) }))
+    : [{ source: null, code: "", code_set: false, choices: emptyChoices() }];
+  document.getElementById("flip").checked = state.flip_power_result_kw !== false;
+  document.getElementById("remote-on").checked = state.remote_enabled;
+  const rc = document.getElementById("remote-code");
+  rc.value = "";
+  rc.placeholder = state.remote_code_set ? L.codeSaved : L.codeEmpty;
+  renderAll();
+}
+
+async function refreshStatus() {
+  try { const s = await fetchState(); state.status = s.status; state.sensors = s.sensors; renderStatus(); renderRemote(); } catch (e) { /* restarting */ }
+}
+
+async function waitForRestart() {
+  await new Promise((r) => setTimeout(r, 4000));
+  for (let i = 0; i < 30; i += 1) {
+    try { await load(); setMsg(L.restarted, "ok"); return; } catch (e) { /* still restarting */ }
+    await new Promise((r) => setTimeout(r, 2000));
+  }
+  setMsg(L.slow, "ok");
+}
+
+document.getElementById("add-home").addEventListener("click", () => { homes.push({ source: null, code: "", code_set: false, choices: emptyChoices() }); renderAll(); });
+
+document.getElementById("save").addEventListener("click", async () => {
+  const usedHomes = homes.filter((h) => h.code.trim() || h.code_set);
+  const body = {
+    flip_power_result_kw: document.getElementById("flip").checked,
+    remote_access: document.getElementById("remote-on").checked,
+    remote_access_code: document.getElementById("remote-code").value.trim(),
+    homes: usedHomes.map((h) => ({ source: h.source, code: h.code.trim(),
+      choices: Object.fromEntries(Object.entries(h.choices).map(([f, v]) => [f, v.filter(Boolean)])) })),
+  };
+  setMsg(L.saving);
+  try {
+    const res = await fetch("api/save", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+    const out = await res.json().catch(() => ({}));
+    if (!res.ok) { setMsg(fmt(L.saveFail, { e: out.error || `HTTP ${res.status}` }), "err"); return; }
+    setMsg(L.saved, "ok");
+    waitForRestart();
+  } catch (err) { setMsg(fmt(L.saveFail, { e: err.message }), "err"); }
+});
+
+translateStatic();
+load().catch((err) => setMsg(fmt(L.loadFail, { e: err.message }), "err"));
+setInterval(refreshStatus, 10000);
+</script>
+</body>
+</html>

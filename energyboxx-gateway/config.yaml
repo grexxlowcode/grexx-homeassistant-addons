@@ -1,6 +1,6 @@
-name: "Energyboxx Gateway"
-description: "Sends your Home Assistant energy sensors to the Energyboxx platform"
-version: "0.3.0"
+name: "Energyboxx"
+description: "Connects Home Assistant to Energyboxx: your measurements, your community's live data and remote support, set up on one page"
+version: "1.0.0"
 slug: "energyboxx_gateway"
 init: false
 homeassistant: "2024.11.0"
@@ -12,6 +12,9 @@ startup: application
 options:
   connection_code: ""
   homes: []
+  flip_power_result_kw: true
+  remote_access: true
+  remote_access_code: ""
 schema:
   connection_code: password?
   electricity_used: str?
@@ -40,5 +43,13 @@ schema:
       ev_in: str?
       ev_out: str?
       heat_pump: str?
+  flip_power_result_kw: bool?
+  remote_access: bool?
+  remote_access_code: password?
   log_level: list(debug|info|warning|error)?
 homeassistant_api: true
+hassio_api: true
+ingress: true
+ingress_port: 8099
+panel_icon: mdi:transmission-tower
+panel_title: Energyboxx

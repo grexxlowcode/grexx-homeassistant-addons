@@ -1,5 +1,7 @@
 # Energyboxx Remote Access Add-on
 
+> **Deprecated:** this add-on is replaced by the **Energyboxx** add-on in this repository, which does measurements, community data and remote access in one place, set up on one page. Install Energyboxx, set it up there, then uninstall this add-on.
+
 Lets Energyboxx support open your Home Assistant when you ask for help, without exposing Home Assistant to the internet and without opening ports on your router.
 
 ## Usage

@@ -1,5 +1,18 @@
 # Changelog
 
+## [1.0.0] - 2026-11-30
+### Added
+- One add-on for everything, now called **Energyboxx**: measurements, community data and remote access.
+- A setup page (Open web UI, or Energyboxx in the sidebar) in Dutch and English with step-by-step instructions: paste the codes, pick sensors from dropdowns with live values, switch remote access on or off, and see live whether data flows.
+- Community data (from the Flow Params add-on): `sensor.community_*` sensors and the "Energyboxx Flow Params" dashboard, restored after a Home Assistant restart.
+- Remote access (from the Remote Access add-on), with frpc 0.72 from the frp releases, to match the tunnel server.
+
+### Removed
+- The inventory topic; the setup page replaces it.
+
+### Changed
+- The add-on keeps running without a code, so the setup page can be used for the first setup.
+
 ## [0.3.0] - 2026-11-30
 ### Changed
 - The add-on decides which sensor is which Energyboxx measurement and only sends those, on `<base>/energyboxx/<measurement>/<entity_id>/...`. It reads the Energy dashboard (grid tariffs 1 and 2, grid power, solar, battery power and charge level, gas); the Configuration tab can override each measurement and adds EV and heat pump.

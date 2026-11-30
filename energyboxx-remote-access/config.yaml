@@ -1,6 +1,7 @@
 name: "Energyboxx Remote Access"
 description: "Lets Energyboxx support open your Home Assistant without exposing it to the internet"
-version: "1.0.0"
+version: "1.0.1"
+stage: deprecated
 slug: "energyboxx_remote_access"
 init: false
 homeassistant: "2024.11.0"

@@ -1,10 +1,9 @@
 #!/usr/bin/env python3
-"""Publish mapped Home Assistant energy measurements to the Energyboxx broker.
+"""Connect Home Assistant to Energyboxx over one MQTT connection per home.
 
-The add-on decides which sensor is which Energyboxx measurement (from Home
-Assistant's energy dashboard, or from the add-on options) and publishes only those:
-<base>/energyboxx/<key>/<entity_id>/{unit_of_measurement,last_updated,state}
-plus a retained <base>/inventory that the platform's onboarding page reads.
+Up: the mapped energy measurements (from the Energy dashboard or the setup page) on
+<base>/energyboxx/<key>/<entity_id>/{unit_of_measurement,last_updated,state}.
+Down: the community's live data on energyboxx/<env>/community/<id>/<field>, shown as sensor.<field>.
 """
 
 import base64
@@ -14,6 +13,8 @@ import json
 import logging
 import math
 import os
+import queue
+import re
 import sys
 import threading
 import time
@@ -30,7 +31,6 @@ CA_FILE = os.environ.get("CA_FILE", "/app/ca.crt")
 
 DEFAULT_HOST = "ess.grexxconnect.com"
 DEFAULT_PORT = 8883
-DEVICE_CLASSES = {"energy", "power", "gas", "battery"}
 # The device gateway drops a home from live community power when its latest reading is older than 30s.
 RESEND_AFTER = 20
 HA_RETRY_DELAY = 10
@@ -38,12 +38,8 @@ HA_PING_AFTER = 10
 # Resent values get a fresh timestamp, so stop once Home Assistant itself goes quiet.
 HA_SILENCE_LIMIT = 20
 NOTIFICATION_ID = "energyboxx_gateway"
-INVENTORY_REFRESH = 15 * 60
-INVENTORY_REQUESTS = {
-    "energy": "energy/get_prefs",
-    "entities": "config/entity_registry/list",
-    "devices": "config/device_registry/list",
-}
+PREFS_REFRESH = 15 * 60
+COMMUNITY_UNITS = (("_kw", "kW", "power"), ("_price_eur", "€/kWh", None))
 # Add-on option → Energyboxx measurement keys; tariff fields fill key 1 and 2 in order.
 FIELDS = {
     "electricity_used": ("electricityUsed1", "electricityUsed2"),
@@ -89,12 +85,16 @@ def parse_code(code):
         port = int(data.get("port") or DEFAULT_PORT)
     except (TypeError, ValueError):
         raise CodeError("the connection code has an invalid port") from None
+    community = data.get("community")
+    if community is not None and (not isinstance(community, str) or not community or any(c in community for c in "+#/")):
+        raise CodeError("the connection code has an invalid community")
     return {
         "host": data.get("host") or DEFAULT_HOST,
         "port": port,
         "user": data["user"],
         "password": data["pass"],
         "base": data["base"],
+        "community": community,
     }
 
 
@@ -103,15 +103,6 @@ def is_number(value):
         return math.isfinite(float(value))
     except (TypeError, ValueError):
         return False
-
-
-def is_candidate(state):
-    attributes = state.get("attributes") or {}
-    return (
-        state["entity_id"].startswith("sensor.")
-        and attributes.get("device_class") in DEVICE_CLASSES
-        and bool(attributes.get("unit_of_measurement"))
-    )
 
 
 def entity(statistic_id):
@@ -220,8 +211,8 @@ class Home:
         self.units = {}
         self.latest = {}
         self.resend_all = False
-        self.inventory_sent = None
         self.warned_empty = False
+        self.last_sent = None
 
     def set_mapping(self, prefs, states):
         routes = list(self.manual)
@@ -286,6 +277,7 @@ class Home:
             self.client.publish(root + "/state", value, qos=1)
             log.debug("%s: %s = %s %s (%s)", self.label, key, value, unit, entity_id)
         self.latest[entity_id] = (state, time.monotonic())
+        self.last_sent = time.time()
 
     def resend_stale(self):
         if not self.client.is_connected():
@@ -295,114 +287,88 @@ class Home:
             # After a reconnect the broker may have lost its retained units.
             self.resend_all = False
             self.units.clear()
-            self.inventory_sent = None
             cutoff = math.inf
         for state, sent_at in list(self.latest.values()):
             if sent_at <= cutoff:
                 self.publish(state, now_iso())
 
-    def publish_inventory(self, inventory):
-        if inventory == self.inventory_sent or not self.client.is_connected():
+
+class Community:
+    """The community's live data as Home Assistant sensors, restored after a Home Assistant restart."""
+
+    def __init__(self, token, flip):
+        self.token = token
+        self.flip = flip
+        self.values = {}
+        self.outbox = queue.Queue()
+        self.receiving = False
+        self.last_message = None
+        threading.Thread(target=self.deliver, daemon=True).start()
+
+    def on_message(self, topic, payload):
+        field = "_".join(topic.split("/")[4:])
+        entity_id = "sensor." + re.sub(r"[^a-z0-9_]", "", field.lower())
+        # Only community_* names, so a field can never overwrite one of the user's own entities.
+        if not entity_id.startswith("sensor.community_"):
+            log.debug("Ignoring community topic %s", topic)
             return
-        payload = json.dumps(dict(inventory, generated_at=now_iso()), sort_keys=True)
-        rc = self.client.publish(self.base + "/inventory", payload, qos=1, retain=True).rc
-        # NO_CONN still queues the message; a reconnect clears inventory_sent anyway.
-        if rc in (mqtt.MQTT_ERR_SUCCESS, mqtt.MQTT_ERR_NO_CONN):
-            self.inventory_sent = inventory
-            log.info("%s: sent inventory (%d mapped measurements).", self.label, len(inventory["mapping"]))
+        value = payload.decode("utf-8", "replace") if isinstance(payload, bytes) else str(payload)
+        if self.flip and entity_id == "sensor.community_power_result_kw" and is_number(value):
+            value = repr(-float(value) + 0.0)
+        attributes = {"friendly_name": field.replace("_", " "), "source_topic": topic}
+        if is_number(value):
+            attributes["state_class"] = "measurement"
+            for suffix, unit, device_class in COMMUNITY_UNITS:
+                if field.endswith(suffix):
+                    attributes["unit_of_measurement"] = unit
+                    if device_class:
+                        attributes["device_class"] = device_class
+        if not self.receiving:
+            self.receiving = True
+            log.info("Receiving community data.")
+        self.values[entity_id] = {"state": value, "attributes": attributes}
+        self.last_message = time.time()
+        self.outbox.put(entity_id)
 
+    def restore(self):
+        for entity_id in list(self.values):
+            self.outbox.put(entity_id)
 
-def energy_sources(prefs):
-    """Only the sensor choices per source; costs, prices and per-device consumption stay home."""
-    if not prefs:
-        return None
-
-    def keep(item):
-        kept = {k: v for k, v in item.items() if k == "type" or (k.startswith("stat_") and k != "stat_cost")}
-        if isinstance(item.get("power_config"), dict):
-            kept["power_config"] = keep(item["power_config"])
-        return kept
-
-    sources = []
-    for source in prefs.get("energy_sources") or []:
-        entry = keep(source)
-        for flow in ("flow_from", "flow_to", "power"):
-            if flow in source:
-                entry[flow] = [keep(item) for item in source[flow]]
-        sources.append(entry)
-    return {"energy_sources": sources}
-
-
-class Inventory:
-    """Candidate sensors (also unavailable ones), their devices and the energy dashboard setup."""
-
-    def __init__(self):
-        self.sensors = {}
-        self.parts = {}
-        self.loaded = False
-
-    def track(self, state):
-        if not is_candidate(state):
-            self.forget(state["entity_id"])
-            return
-        attributes = state["attributes"]
-        self.sensors[state["entity_id"]] = {
-            "name": attributes.get("friendly_name"),
-            "device_class": attributes.get("device_class"),
-            "state_class": attributes.get("state_class"),
-            "unit": attributes.get("unit_of_measurement"),
-        }
-
-    def forget(self, entity_id):
-        self.sensors.pop(entity_id, None)
-
-    def ready(self):
-        return self.loaded and all(kind in self.parts for kind in INVENTORY_REQUESTS)
-
-    def build(self, home):
-        """The full sensor list only for a home that owns this Home Assistant; shared ones get their mapping."""
-        if not home.use_dashboard:
-            return {"v": 1, "energy": None, "sensors": [], "mapping": home.mapping()}
-        devices = {device["id"]: device for device in self.parts["devices"] or []}
-        device_ids = {entry["entity_id"]: entry.get("device_id") for entry in self.parts["entities"] or []}
-        sensors = []
-        for entity_id, info in sorted(self.sensors.items()):
-            device = devices.get(device_ids.get(entity_id))
-            if device:
-                device = {
-                    "name": device.get("name_by_user") or device.get("name"),
-                    "manufacturer": device.get("manufacturer"),
-                    "model": device.get("model"),
-                }
-            sensors.append(dict(info, entity_id=entity_id, device=device))
-        return {"v": 1, "energy": energy_sources(self.parts["energy"]), "sensors": sensors, "mapping": home.mapping()}
+    def deliver(self):
+        # One worker keeps the order and keeps slow HA API calls off the MQTT network thread.
+        while True:
+            entity_id = self.outbox.get()
+            body = self.values.get(entity_id)
+            if body:
+                set_state(self.token, entity_id, body)
 
 
 class Gateway:
-    """All homes this Home Assistant serves, the latest state per entity, and the shared inventory."""
+    """All homes this Home Assistant serves, the latest state per entity and the Energy dashboard."""
 
-    def __init__(self, homes, token):
+    def __init__(self, homes, token, community=None):
         self.homes = homes
         self.token = token
+        self.community = community
         self.states = {}
-        self.inventory = Inventory()
+        self.prefs = None
+        self.prefs_known = False
+        self.loaded = False
         self.mapped = False
 
     def update(self, state):
         self.states[state["entity_id"]] = state
-        self.inventory.track(state)
         for home in self.homes:
             home.update(state)
 
     def forget(self, entity_id):
         self.states.pop(entity_id, None)
-        self.inventory.forget(entity_id)
         for home in self.homes:
             home.forget(entity_id)
 
     def remap(self):
-        prefs = self.inventory.parts.get("energy")
-        dashboard_known = "energy" in self.inventory.parts
+        prefs = self.prefs
+        dashboard_known = self.prefs_known
         for home in self.homes:
             if home.set_mapping(prefs, self.states):
                 if home.warned_empty:
@@ -421,8 +387,6 @@ class Gateway:
     def tick(self):
         for home in self.homes:
             home.resend_stale()
-            if self.inventory.ready():
-                home.publish_inventory(self.inventory.build(home))
 
 
 def call_service(token, service, payload):
@@ -438,6 +402,19 @@ def call_service(token, service, payload):
         log.warning("Could not update the Home Assistant notification: %s", err)
 
 
+def set_state(token, entity_id, body):
+    request = urllib.request.Request(
+        "{0}/states/{1}".format(API_URL, entity_id),
+        data=json.dumps(body).encode(),
+        headers={"Authorization": "Bearer " + token, "Content-Type": "application/json"},
+        method="POST",
+    )
+    try:
+        urllib.request.urlopen(request, timeout=10).close()
+    except Exception as err:  # noqa: BLE001 - a missed update is repaired by the next message or restore
+        log.warning("Could not set %s in Home Assistant: %s", entity_id, err)
+
+
 def call_service_async(token, service, payload):
     # Runs off the paho network thread so a slow HA API cannot stall MQTT keepalives.
     threading.Thread(target=call_service, args=(token, service, payload), daemon=True).start()
@@ -447,7 +424,7 @@ def notify(token, message, notification_id=NOTIFICATION_ID):
     call_service_async(
         token,
         "create",
-        {"notification_id": notification_id, "title": "Energyboxx Gateway", "message": message},
+        {"notification_id": notification_id, "title": "Energyboxx", "message": message},
     )
 
 
@@ -455,7 +432,7 @@ def dismiss(token, notification_id=NOTIFICATION_ID):
     call_service_async(token, "dismiss", {"notification_id": notification_id})
 
 
-def make_client(home, token):
+def make_client(home, token, community=None):
     conn = home.conn
     client_id = "energyboxx-gateway-" + hashlib.sha256(conn["base"].encode()).hexdigest()[:12]
     client = mqtt.Client(client_id=client_id, clean_session=True)
@@ -473,6 +450,11 @@ def make_client(home, token):
                 dismiss(token, home.notification("rejected"))
             rejected[0] = False
             home.resend_all = True
+            # 0.2/0.3 published a retained inventory here; clear it so nothing reads a stale one.
+            client.publish(conn["base"] + "/inventory", "", qos=1, retain=True)
+            if community:
+                prefix = "/".join(conn["base"].split("/")[:2])
+                client.subscribe("{0}/community/{1}/#".format(prefix, conn["community"]), qos=1)
         elif rc in (4, 5):
             log.error("%s: broker rejected the connection code (rc=%s)", home.label, rc)
             if rejected[0]:
@@ -493,6 +475,8 @@ def make_client(home, token):
 
     client.on_connect = on_connect
     client.on_disconnect = on_disconnect
+    if community:
+        client.on_message = lambda _client, _userdata, msg: community.on_message(msg.topic, msg.payload)
     return client
 
 
@@ -522,8 +506,10 @@ def run_home_assistant(token, gateway):
         send("states", "get_states")
         ws.settimeout(2)
         log.info("Connected to Home Assistant.")
+        if gateway.community:
+            gateway.community.restore()
         last_received = last_ping = time.monotonic()
-        last_inventory = -math.inf
+        last_prefs = -math.inf
         while True:
             try:
                 message = json.loads(ws.recv())
@@ -538,33 +524,28 @@ def run_home_assistant(token, gateway):
             if idle > HA_PING_AFTER and time.monotonic() - last_ping > HA_PING_AFTER:
                 send(None, "ping")
                 last_ping = time.monotonic()
-            if time.monotonic() - last_inventory > INVENTORY_REFRESH:
-                for kind, command in INVENTORY_REQUESTS.items():
-                    send(kind, command)
-                last_inventory = time.monotonic()
+            if time.monotonic() - last_prefs > PREFS_REFRESH:
+                send("energy", "energy/get_prefs")
+                last_prefs = time.monotonic()
             gateway.tick()
     finally:
         ws.close()
 
 
-def not_set_up_or_first(kind, error, inventory):
-    """A failed request only replaces earlier data when the energy dashboard is really not set up."""
-    return (kind == "energy" and error.get("code") == "not_found") or kind not in inventory.parts
-
-
 def handle_message(message, gateway, requests):
-    inventory = gateway.inventory
     if message.get("type") == "result":
         kind = requests.pop(message.get("id"), None)
-        if kind in INVENTORY_REQUESTS:
+        if kind == "energy":
             error = message.get("error") or {}
+            # energy/get_prefs answers not_found when the energy dashboard was never set up.
+            not_set_up = error.get("code") == "not_found"
             if not message.get("success"):
-                # energy/get_prefs answers not_found when the energy dashboard was never set up.
-                not_set_up = kind == "energy" and error.get("code") == "not_found"
-                (log.debug if not_set_up else log.warning)("No %s from Home Assistant: %s", kind, error)
-            if message.get("success") or not_set_up_or_first(kind, error, inventory):
-                inventory.parts[kind] = message.get("result") if message.get("success") else None
-                if kind == "energy" and inventory.loaded:
+                (log.debug if not_set_up else log.warning)("No energy dashboard from Home Assistant: %s", error)
+            # A transient failure keeps the last known dashboard.
+            if message.get("success") or not_set_up or not gateway.prefs_known:
+                gateway.prefs = message.get("result") if message.get("success") else None
+                gateway.prefs_known = True
+                if gateway.loaded:
                     gateway.remap()
             return
         if not message.get("success"):
@@ -573,11 +554,11 @@ def handle_message(message, gateway, requests):
             states = message.get("result") or []
             for state in states:
                 gateway.update(state)
-            inventory.loaded = True
+            gateway.loaded = True
             # Entities removed while disconnected never sent a state_changed event.
             for entity_id in set(gateway.states) - {s["entity_id"] for s in states}:
                 gateway.forget(entity_id)
-            if "energy" in inventory.parts or not gateway.mapped:
+            if gateway.prefs_known or not gateway.mapped:
                 gateway.remap()
     elif message.get("type") == "event":
         data = message["event"]["data"]
@@ -585,6 +566,13 @@ def handle_message(message, gateway, requests):
             gateway.forget(data["entity_id"])
         else:
             gateway.update(data["new_state"])
+
+
+def create_dashboard(options):
+    import create_dashboard as dashboard
+    os.environ["FLIP_POWER_RESULT_KW"] = "true" if options.get("flip_power_result_kw", True) else "false"
+    os.environ.setdefault("ADDON_SLUG", os.environ.get("HOSTNAME", "").replace("-", "_"))
+    dashboard.main()
 
 
 def load_homes(options):
@@ -631,21 +619,30 @@ def main():
     try:
         homes = load_homes(options)
     except CodeError as err:
-        log.error("Connection code problem: %s", err)
-        notify(
-            token,
-            "The Energyboxx Gateway cannot start: {0}. Copy the connection code from the Energyboxx "
-            "platform into the add-on's Configuration tab, then start the add-on again.".format(err),
-        )
-        return 1
+        # Keep running without homes so the setup page can fix it.
+        homes = []
+        log.warning("Not sending measurements: %s. Open the add-on's setup page to set it up.", err)
+        if (options.get("connection_code") or options.get("homes")) or not options.get("remote_access_code"):
+            notify(token, "Energyboxx is not connected: {0}. Open the add-on's setup page "
+                   "(Settings → Apps → Energyboxx → Open web UI) to set it up.".format(err))
+    else:
+        dismiss(token)
 
+    communities = [home for home in homes if home.conn["community"]]
+    community = Community(token, options.get("flip_power_result_kw", True)) if communities else None
+    if len({home.conn["community"] for home in communities}) > 1:
+        log.warning("These homes are in different communities; only the community of %s is shown.", communities[0].label)
     for home in homes:
-        home.client = make_client(home, token)
+        home.client = make_client(home, token, community if communities and home is communities[0] else None)
         log.info("%s: connecting to %s:%s", home.label, home.conn["host"], home.conn["port"])
         home.client.connect_async(home.conn["host"], home.conn["port"], keepalive=60)
         home.client.loop_start()
-    dismiss(token)
-    gateway = Gateway(homes, token)
+    gateway = Gateway(homes, token, community)
+    if community:
+        threading.Thread(target=create_dashboard, args=(options,), daemon=True).start()
+    import remote
+    import setup_page
+    setup_page.start(gateway, remote.start(options, token))
 
     while True:
         try:

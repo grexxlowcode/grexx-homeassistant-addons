@@ -1,5 +1,9 @@
 # Changelog
 
+## [1.4.1] - 2026-11-30
+### Deprecated
+- Replaced by the Energyboxx add-on (measurements, community data and remote access, set up on one page). Install it, set it up there, then uninstall this add-on.
+
 ## [1.4.0] - 2026-11-26
 ### Changed
 - Renamed the add-on to "Energyboxx Flow Params". The slug stays `energyboxx`, so existing installs keep their settings and updates.
