@@ -1,6 +1,6 @@
 name: "Energyboxx"
 description: "Connects Home Assistant to Energyboxx: your measurements, your community's live data and remote support, set up on one page"
-version: "1.0.0"
+version: "1.1.0"
 slug: "energyboxx_gateway"
 init: false
 homeassistant: "2024.11.0"
@@ -10,12 +10,12 @@ arch:
 boot: auto
 startup: application
 options:
+  remote_access: true
   connection_code: ""
   homes: []
   flip_power_result_kw: true
-  remote_access: true
-  remote_access_code: ""
 schema:
+  remote_access: bool?
   connection_code: password?
   electricity_used: str?
   electricity_delivered: str?
@@ -44,8 +44,6 @@ schema:
       ev_out: str?
       heat_pump: str?
   flip_power_result_kw: bool?
-  remote_access: bool?
-  remote_access_code: password?
   log_level: list(debug|info|warning|error)?
 homeassistant_api: true
 hassio_api: true

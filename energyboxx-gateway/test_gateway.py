@@ -53,6 +53,7 @@ def test_parse_code():
         "password": "p",
         "base": "eb/prod/abc",
         "community": None,
+        "remote": None,
     }
     assert gateway.parse_code(code(v=1, user="u", **{"pass": "p"}, base="a/b/c", host="h", port=1))["port"] == 1
     raises(lambda: gateway.parse_code(""), "no connection code")

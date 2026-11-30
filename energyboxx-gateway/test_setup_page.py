@@ -22,9 +22,7 @@ def code(base="eb/prod/one", **extra):
     return base64.b64encode(json.dumps(dict({"v": 1, "user": "u", "pass": "p", "base": base}, **extra)).encode()).decode()
 
 
-def access_code(**fields):
-    data = dict({"v": 1, "home": "1-10174-32857", "secret": "a" * 64}, **fields)
-    return base64.urlsafe_b64encode(json.dumps(data).encode()).decode().rstrip("=")
+REMOTE = {"home": "1-10174-32857", "secret": "a" * 64}
 
 
 def raises(fn, error, text):
@@ -37,7 +35,7 @@ def raises(fn, error, text):
 
 
 def test_build_options():
-    current = {"connection_code": code(), "log_level": "debug", "remote_access_code": access_code()}
+    current = {"connection_code": code(remote=REMOTE), "log_level": "debug"}
     options = setup_page.build_options(current, {"homes": [{"source": 0, "code": "", "choices": {
         "electricity_used": ["sensor.a", "sensor.b", "sensor.c"], "gas": ["sensor.g", "sensor.h"], "ev_in": ["x.not_a_sensor"]}}],
         "flip_power_result_kw": False, "remote_access": True})
@@ -45,15 +43,11 @@ def test_build_options():
     assert options["electricity_used"] == "sensor.a, sensor.b" and options["gas"] == "sensor.g", "limits per field"
     assert "ev_in" not in options, "only sensors"
     assert options["log_level"] == "debug" and options["flip_power_result_kw"] is False and options["homes"] == []
-    assert options["remote_access_code"] == current["remote_access_code"], "an empty remote code field keeps it"
 
     two = setup_page.build_options(current, {"homes": [
         {"source": 0, "code": "", "choices": {}}, {"source": None, "code": code("eb/prod/two"), "choices": {"heat_pump": ["sensor.hp"]}}]})
     assert two["connection_code"] == "" and [h["code"] for h in two["homes"]] == [current["connection_code"], code("eb/prod/two")]
     assert two["homes"][1]["heat_pump"] == "sensor.hp"
-
-    remote_only = setup_page.build_options({}, {"homes": [], "remote_access_code": access_code()})
-    assert remote_only["connection_code"] == "" and remote_only["remote_access_code"], "remote access without measurements"
 
     raises(lambda: setup_page.build_options({}, {"homes": []}), setup_page.SaveError, "paste a connection code")
     raises(lambda: setup_page.build_options({}, []), setup_page.SaveError, "no homes")
@@ -62,13 +56,13 @@ def test_build_options():
     raises(lambda: setup_page.build_options({}, {"homes": [{"code": "nope"}]}), setup_page.SaveError, "not valid")
     raises(lambda: setup_page.build_options(current, {"homes": [{"source": 0}, {"code": current["connection_code"]}]}),
            setup_page.SaveError, "used twice")
-    raises(lambda: setup_page.build_options({}, {"homes": [], "remote_access_code": "bad"}), setup_page.SaveError, "remote access")
-    off = setup_page.build_options({}, {"homes": [{"code": code()}], "remote_access_code": "bad", "remote_access": False})
-    assert off["remote_access"] is False, "a bad remote code does not block saving while remote access is off"
+    raises(lambda: setup_page.build_options({}, {"homes": [{"code": code(remote={"home": "x"})}]}), setup_page.SaveError, "remote access")
+    off = setup_page.build_options({}, {"homes": [{"code": code(remote=REMOTE)}], "remote_access": False})
+    assert off["remote_access"] is False and "remote_access_code" not in off
 
 
 def test_page_state():
-    h = gw.Home(gw.parse_code(code()), {"ev_in": "sensor.ev"}, "Home", True)
+    h = gw.Home(gw.parse_code(code(remote=REMOTE)), {"ev_in": "sensor.ev"}, "Home", True)
     g = gw.Gateway([h], "t")
     g.states = {
         "sensor.p1": {"entity_id": "sensor.p1", "state": "5", "attributes": {"unit_of_measurement": "kWh", "friendly_name": "P1"}},
@@ -79,15 +73,14 @@ def test_page_state():
                                              "attributes": {"unit_of_measurement": "kW", "source_topic": "x"}},
     }
     g.prefs = {"energy_sources": [{"type": "grid", "stat_energy_from": "sensor.p1", "power_config": {"stat_rate": "sensor.w"}}]}
-    state = setup_page.page_state(g, {"connection_code": code(), "ev_in": "sensor.ev", "remote_access_code": access_code()})
+    state = setup_page.page_state(g, {"connection_code": code(remote=REMOTE), "ev_in": "sensor.ev"})
     assert [s["entity_id"] for s in state["sensors"]["energy"]] == ["sensor.p1"]
     assert [s["entity_id"] for s in state["sensors"]["power"]] == ["sensor.w"], "matching unit, not the community's own sensors"
     assert state["dashboard"]["electricity_used"] == ["sensor.p1"] and state["dashboard"]["power_export"] == ["sensor.w"]
     assert state["homes"] == [{"code_set": True, "dashboard": True, "choices": dict(
         {f: [] for f in setup_page.FIELDS}, ev_in=["sensor.ev"])}]
-    assert "connection_code" not in json.dumps(state) or code() not in json.dumps(state), "codes never leave the add-on"
-    assert access_code() not in json.dumps(state)
-    assert state["remote_code_set"] and state["status"]["remote"] == {"status": "off"}
+    assert code(remote=REMOTE) not in json.dumps(state) and "a" * 64 not in json.dumps(state), "codes never leave the add-on"
+    assert state["remote_available"] and state["status"]["remote"] == {"status": "off"}
 
 
 class FakeSupervisor(BaseHTTPRequestHandler):
@@ -154,23 +147,22 @@ def test_http():
         sup.shutdown()
 
 
-def test_access_code():
-    access = remote.parse_access_code(access_code())
-    assert access == {"home": "1-10174-32857", "secret": "a" * 64, "server": "ha.grexxconnect.com", "port": 443,
-                      "url": "https://1-10174-32857.ha.grexxconnect.com"}
-    std = base64.b64encode(json.dumps({"v": 1, "home": "h1", "secret": "b" * 20}).encode()).decode()
-    assert remote.parse_access_code(" " + std + "\n")["home"] == "h1", "standard base64 and whitespace"
-    raises(lambda: remote.parse_access_code(""), gw.CodeError, "no access code")
-    raises(lambda: remote.parse_access_code("%%%"), gw.CodeError, "not valid")
-    raises(lambda: remote.parse_access_code(access_code(v=2)), gw.CodeError, "version")
-    raises(lambda: remote.parse_access_code(access_code(home="Bad_Home")), gw.CodeError, "incomplete")
-    raises(lambda: remote.parse_access_code(access_code(secret='a"; inject')), gw.CodeError, "incomplete")
-    raises(lambda: remote.parse_access_code(access_code(server="x y")), gw.CodeError, "invalid server")
-    raises(lambda: remote.parse_access_code(access_code(port=70000)), gw.CodeError, "invalid server")
-    config = remote.frpc_config(access, "warning")
+def test_remote_in_connection_code():
+    conn = gw.parse_code(code(remote=REMOTE))
+    assert conn["remote"] == {"home": "1-10174-32857", "secret": "a" * 64, "server": "ha.grexxconnect.com", "port": 443,
+                              "url": "https://1-10174-32857.ha.grexxconnect.com"}
+    assert gw.parse_code(code())["remote"] is None, "remote access is optional"
+    assert gw.parse_code(" " + code(remote=REMOTE) + "\n")["remote"]["home"] == "1-10174-32857", "whitespace is ignored"
+    raises(lambda: gw.parse_code(code(remote="x")), gw.CodeError, "invalid remote access part")
+    raises(lambda: gw.parse_code(code(remote=dict(REMOTE, home="Bad_Home"))), gw.CodeError, "incomplete remote")
+    raises(lambda: gw.parse_code(code(remote=dict(REMOTE, secret='a"; inject'))), gw.CodeError, "incomplete remote")
+    raises(lambda: gw.parse_code(code(remote=dict(REMOTE, server="x y"))), gw.CodeError, "invalid remote access server")
+    raises(lambda: gw.parse_code(code(remote=dict(REMOTE, port=70000))), gw.CodeError, "invalid remote access server")
+    config = remote.frpc_config(conn["remote"], "warning")
     assert 'transport.protocol = "wss"' in config and 'log.level = "warn"' in config and "localPort = 8098" in config
-    assert remote.start({"remote_access_code": access_code(), "remote_access": False}, "t") is None, "switched off"
-    assert remote.start({}, "t") is None
+    plain, with_remote = (gw.Home(gw.parse_code(c), {}, "Home", True) for c in (code(), code("x/y/z", remote=REMOTE)))
+    assert remote.start([plain], {}, "t") is None, "no remote part, no remote access"
+    assert remote.start([plain, with_remote], {"remote_access": False}, "t") is None, "switched off"
 
 
 class FakeHA(BaseHTTPRequestHandler):
@@ -203,7 +195,7 @@ def test_auth_guard():
         notes = []
         gw.notify, original = (lambda _t, message, _id=None: notes.append(message)), gw.notify
         try:
-            r = remote.RemoteAccess(remote.parse_access_code(access_code()), "t")
+            r = remote.RemoteAccess(gw.parse_remote(REMOTE), "t")
             r.upstream = upstream
             FakeHA.reply = (200, {"providers": [{"type": "homeassistant"}]})
             assert r.check_auth() and os.path.exists(remote.AUTH_OK_FLAG), "a passing check opens the gate"
