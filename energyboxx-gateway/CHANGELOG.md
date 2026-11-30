@@ -2,6 +2,7 @@
 
 ## [1.2.2] - 2026-11-30
 ### Changed
+- The "Energyboxx Flow Params" dashboard's add-on update tile works again: the update entity is found whatever the repository prefix or add-on name.
 - Setup page: sensors are chosen with a searchable picker in Home Assistant's style (name, entity id and live value; type to filter; keyboard and Escape) instead of the browser's dropdown.
 
 ## [1.2.1] - 2026-11-30
