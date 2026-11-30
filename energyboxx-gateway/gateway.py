@@ -591,7 +591,6 @@ def handle_message(message, gateway, requests):
 def create_dashboard(options):
     import create_dashboard as dashboard
     os.environ["FLIP_POWER_RESULT_KW"] = "true" if options.get("flip_power_result_kw", True) else "false"
-    os.environ.setdefault("ADDON_SLUG", os.environ.get("HOSTNAME", "").replace("-", "_"))
     dashboard.main()
 
 
