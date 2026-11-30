@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.1.0] - 2026-11-30
+### Changed
+- One code: the connection code can carry remote access (`remote`), so there is no separate remote access code any more. The setup page has one section for the connection and remote access; remote access stays optional with its switch.
+
+### Removed
+- The `remote_access_code` option. Paste a new connection code from the Energyboxx platform that includes remote access.
+
 ## [1.0.1] - 2026-11-30
 ### Changed
 - Remote access comes first: on the setup page (status, tabs, section 1) and in the Configuration tab. It stays optional.

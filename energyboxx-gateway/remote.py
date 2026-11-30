@@ -1,10 +1,8 @@
 """Remote access: an outgoing frp tunnel (wss) that lets Energyboxx support open this Home Assistant's UI."""
 
-import base64
 import json
 import logging
 import os
-import re
 import ssl
 import subprocess
 import threading
@@ -13,8 +11,6 @@ import urllib.request
 
 import gateway as gw
 
-DEFAULT_SERVER = "ha.grexxconnect.com"
-DEFAULT_PORT = 443
 # Shared and not secret: the tunnel server checks the per-home signature.
 TUNNEL_TOKEN = "energyboxx-ha-tunnel"
 NGINX_PORT = 8098
@@ -28,30 +24,6 @@ SUPERVISOR_URL = os.environ.get("SUPERVISOR_URL", "http://supervisor")
 NOTIFICATION = gw.NOTIFICATION_ID + "_remote"
 
 log = logging.getLogger("energyboxx_gateway")
-
-
-def parse_access_code(code):
-    code = re.sub(r"\s", "", code or "")
-    if not code:
-        raise gw.CodeError("no access code is set")
-    try:
-        data = json.loads(base64.urlsafe_b64decode(code.replace("+", "-").replace("/", "_") + "=" * (-len(code) % 4)))
-    except ValueError:
-        raise gw.CodeError("the access code is not valid") from None
-    if not isinstance(data, dict) or "v" not in data:
-        raise gw.CodeError("the access code is incomplete")
-    if data["v"] != 1:
-        raise gw.CodeError("this access code version is not supported; update the add-on")
-    home, secret = data.get("home"), data.get("secret")
-    # These end up in TOML and in a hostname, so allow only safe characters.
-    if not (isinstance(home, str) and re.fullmatch(r"[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?", home)
-            and isinstance(secret, str) and re.fullmatch(r"[A-Za-z0-9_-]{16,}", secret)):
-        raise gw.CodeError("the access code is incomplete")
-    server, port = data.get("server") or DEFAULT_SERVER, data.get("port") or DEFAULT_PORT
-    if not (isinstance(server, str) and re.fullmatch(r"[A-Za-z0-9.-]+", server)
-            and isinstance(port, int) and 1 <= port <= 65535):
-        raise gw.CodeError("the access code has an invalid server")
-    return {"home": home, "secret": secret, "server": server, "port": port, "url": "https://{0}.{1}".format(home, server)}
 
 
 def ha_upstream(token):
@@ -197,7 +169,7 @@ class RemoteAccess:
                 self.status, self.detail = "rejected", ""
                 if self.notified != "rejected":
                     self.notified = "rejected"
-                    gw.notify(self.token, "The Energyboxx tunnel rejected the remote access code. Copy the code again "
+                    gw.notify(self.token, "The Energyboxx tunnel rejected the remote access part of the connection code. Copy the code again "
                               "from the Energyboxx platform on the add-on's setup page.", NOTIFICATION)
             elif "connect to server error" in line or "start error" in line:
                 self.status, self.detail = "unreachable", line.rsplit("error: ", 1)[-1]
@@ -249,17 +221,9 @@ class RemoteAccess:
         return self
 
 
-def start(options, token):
-    """Remote access from the options; None when it is switched off or has no code."""
-    code = (options.get("remote_access_code") or "").strip()
-    if not code or options.get("remote_access") is False:
-        return None
-    try:
-        access = parse_access_code(code)
-    except gw.CodeError as err:
-        log.error("Remote access code problem: %s", err)
-        gw.notify(token, "Energyboxx remote access cannot start: {0}. Paste the remote access code from the Energyboxx "
-                  "platform on the add-on's setup page.".format(err), NOTIFICATION)
+def start(homes, options, token):
+    """Remote access from the first home whose connection code has a remote part; None when off or absent."""
+    access = next((home.conn["remote"] for home in homes if home.conn.get("remote")), None)
+    if not access or options.get("remote_access") is False:
         return None
     return RemoteAccess(access, token, options.get("log_level") or "info").start()
-

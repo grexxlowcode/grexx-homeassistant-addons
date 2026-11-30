@@ -1,10 +1,7 @@
 configuration:
   remote_access:
     name: Remote access
-    description: Allow the Energyboxx support team to open this Home Assistant. Easier on the setup page.
-  remote_access_code:
-    name: Remote access code
-    description: From your home on the Energyboxx platform.
+    description: Allow the Energyboxx support team to open this Home Assistant, when your connection code includes remote access.
   connection_code:
     name: Connection code
     description: 'Easier: use the setup page (Open web UI). Copy this from your home''s "Connect Home Assistant" page on the Energyboxx platform.'

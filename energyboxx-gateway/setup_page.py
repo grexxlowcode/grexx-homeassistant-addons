@@ -9,7 +9,6 @@ import urllib.request
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 import gateway as gw
-import remote
 
 PORT = int(os.environ.get("SETUP_PORT", "8099"))
 SUPERVISOR_URL = os.environ.get("SUPERVISOR_URL", "http://supervisor")
@@ -116,7 +115,7 @@ def page_state(gateway, options, remote=None):
             "remote": remote.info() if remote else {"status": "off"},
             "now": time.time(),
         },
-        "remote_code_set": bool((options.get("remote_access_code") or "").strip()),
+        "remote_available": any(h.conn.get("remote") for h in gateway.homes),
         "remote_enabled": options.get("remote_access", True) is not False,
         "fields": [{"field": f, "label": label, "kind": kind, "max": n} for f, (label, kind, n) in FIELDS.items()],
         "homes": saved_homes(options),
@@ -159,24 +158,16 @@ def build_options(current, request):
     options = {key: current[key] for key in ("log_level",) if key in current}
     options["flip_power_result_kw"] = bool(request.get("flip_power_result_kw", True))
     options["remote_access"] = bool(request.get("remote_access", True))
-    remote_code = (request.get("remote_access_code") or "").strip() or (current.get("remote_access_code") or "").strip()
-    if remote_code and options["remote_access"]:
-        try:
-            remote.parse_access_code(remote_code)
-        except gw.CodeError as err:
-            raise SaveError("remote access: {0}".format(err)) from None
-    options["remote_access_code"] = remote_code
     if len(entries) == 1:
         options.update({k: v for k, v in entries[0].items() if k != "code"}, connection_code=entries[0]["code"], homes=[])
     else:
         options.update(connection_code="", homes=entries)
-    if not entries and not remote_code:
-        raise SaveError("paste a connection code or a remote access code")
-    if entries:
-        try:
-            gw.load_homes(options)
-        except gw.CodeError as err:
-            raise SaveError(str(err)) from None
+    if not entries:
+        raise SaveError("paste a connection code")
+    try:
+        gw.load_homes(options)
+    except gw.CodeError as err:
+        raise SaveError(str(err)) from None
     return options
 
 
