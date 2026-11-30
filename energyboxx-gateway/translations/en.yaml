@@ -1,4 +1,10 @@
 configuration:
+  remote_access:
+    name: Remote access
+    description: Allow the Energyboxx support team to open this Home Assistant. Easier on the setup page.
+  remote_access_code:
+    name: Remote access code
+    description: From your home on the Energyboxx platform.
   connection_code:
     name: Connection code
     description: 'Easier: use the setup page (Open web UI). Copy this from your home''s "Connect Home Assistant" page on the Energyboxx platform.'
@@ -44,12 +50,6 @@ configuration:
   flip_power_result_kw:
     name: Flip community result
     description: Show the community result as positive when the community exports.
-  remote_access:
-    name: Remote access
-    description: Allow the Energyboxx support team to open this Home Assistant. Easier on the setup page.
-  remote_access_code:
-    name: Remote access code
-    description: From your home on the Energyboxx platform.
   log_level:
     name: Log level
     description: How much the add-on writes to its log. Use debug to see every value it sends.

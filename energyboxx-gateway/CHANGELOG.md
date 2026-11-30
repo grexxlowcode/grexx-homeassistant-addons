@@ -1,5 +1,9 @@
 # Changelog
 
+## [1.0.1] - 2026-11-30
+### Changed
+- Remote access comes first: on the setup page (status, tabs, section 1) and in the Configuration tab. It stays optional.
+
 ## [1.0.0] - 2026-11-30
 ### Added
 - One add-on for everything, now called **Energyboxx**: measurements, community data and remote access.
