@@ -1,6 +1,6 @@
 name: "Energyboxx Gateway"
 description: "Sends your Home Assistant energy sensors to the Energyboxx platform"
-version: "0.1.0"
+version: "0.3.0"
 slug: "energyboxx_gateway"
 init: false
 homeassistant: "2024.11.0"
@@ -11,7 +11,34 @@ boot: auto
 startup: application
 options:
   connection_code: ""
+  homes: []
 schema:
-  connection_code: password
+  connection_code: password?
+  electricity_used: str?
+  electricity_delivered: str?
+  gas: str?
+  power: str?
+  power_export: str?
+  solar: str?
+  battery_in: str?
+  battery_out: str?
+  battery_soc: str?
+  ev_in: str?
+  ev_out: str?
+  heat_pump: str?
+  homes:
+    - code: password
+      electricity_used: str?
+      electricity_delivered: str?
+      gas: str?
+      power: str?
+      power_export: str?
+      solar: str?
+      battery_in: str?
+      battery_out: str?
+      battery_soc: str?
+      ev_in: str?
+      ev_out: str?
+      heat_pump: str?
   log_level: list(debug|info|warning|error)?
 homeassistant_api: true
