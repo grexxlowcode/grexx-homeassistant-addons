@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.2.1] - 2026-11-30
+### Changed
+- Setup page with several homes: every home has its own colour and badge; Measurements shows one home at a time with a home switcher and an "editing" bar; measurement sections are grey sub-cards, so homes and sections are easy to tell apart.
+
+## [1.2.0] - 2026-11-30
+### Changed
+- Topics go by community key, like the dongles: the connection code's `base` is `energyboxx/<community key>/<home id>`, and community data comes from `energyboxx/<community key>/community/#`. The `community` field in the code is no longer used. Use the community's Energylink username and password in the code.
+
 ## [1.1.0] - 2026-11-30
 ### Changed
 - One code: the connection code can carry remote access (`remote`), so there is no separate remote access code any more. The setup page has one section for the connection and remote access; remote access stays optional with its switch.
