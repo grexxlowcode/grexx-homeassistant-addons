@@ -3,7 +3,7 @@
 
 Up: the mapped energy measurements (from the Energy dashboard or the setup page) on
 <base>/energyboxx/<key>/<entity_id>/{unit_of_measurement,last_updated,state}.
-Down: the community's live data on energyboxx/<env>/community/<id>/<field>, shown as sensor.<field>.
+Down: the community's live data on energyboxx/<community key>/community/<field>, shown as sensor.<field>.
 """
 
 import base64
@@ -105,16 +105,16 @@ def parse_code(code):
         port = int(data.get("port") or DEFAULT_PORT)
     except (TypeError, ValueError):
         raise CodeError("the connection code has an invalid port") from None
-    community = data.get("community")
-    if community is not None and (not isinstance(community, str) or not community or any(c in community for c in "+#/")):
-        raise CodeError("the connection code has an invalid community")
+    if segments[2] == "community":
+        raise CodeError("the connection code has an invalid base topic")
     return {
         "host": data.get("host") or DEFAULT_HOST,
         "port": port,
         "user": data["user"],
         "password": data["pass"],
         "base": data["base"],
-        "community": community,
+        # base is energyboxx/<community key>/<home id>; the community's data lives next to the homes.
+        "community": "/".join(segments[:2]),
         "remote": parse_remote(data.get("remote")),
     }
 
@@ -327,7 +327,7 @@ class Community:
         threading.Thread(target=self.deliver, daemon=True).start()
 
     def on_message(self, topic, payload):
-        field = "_".join(topic.split("/")[4:])
+        field = "_".join(topic.split("/")[3:])
         entity_id = "sensor." + re.sub(r"[^a-z0-9_]", "", field.lower())
         # Only community_* names, so a field can never overwrite one of the user's own entities.
         if not entity_id.startswith("sensor.community_"):
@@ -474,8 +474,7 @@ def make_client(home, token, community=None):
             # 0.2/0.3 published a retained inventory here; clear it so nothing reads a stale one.
             client.publish(conn["base"] + "/inventory", "", qos=1, retain=True)
             if community:
-                prefix = "/".join(conn["base"].split("/")[:2])
-                client.subscribe("{0}/community/{1}/#".format(prefix, conn["community"]), qos=1)
+                client.subscribe(conn["community"] + "/community/#", qos=1)
         elif rc in (4, 5):
             log.error("%s: broker rejected the connection code (rc=%s)", home.label, rc)
             if rejected[0]:

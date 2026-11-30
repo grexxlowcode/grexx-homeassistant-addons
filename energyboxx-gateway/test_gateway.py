@@ -3,6 +3,7 @@
 import base64
 import json
 import math
+import os
 import time
 
 import gateway
@@ -52,7 +53,7 @@ def test_parse_code():
         "user": "u",
         "password": "p",
         "base": "eb/prod/abc",
-        "community": None,
+        "community": "eb/prod",
         "remote": None,
     }
     assert gateway.parse_code(code(v=1, user="u", **{"pass": "p"}, base="a/b/c", host="h", port=1))["port"] == 1
@@ -64,8 +65,9 @@ def test_parse_code():
     raises(lambda: gateway.parse_code(code(v=1, user="u", **{"pass": "p"}, base="a/#/c")), "base topic")
     raises(lambda: gateway.parse_code(code(v=1, user="u", **{"pass": "p"}, base="a//c")), "base topic")
     raises(lambda: gateway.parse_code(code(v=1, user="u", **{"pass": "p"}, base="a/b/c", port="x")), "port")
-    assert gateway.parse_code(code(v=1, user="u", **{"pass": "p"}, base="a/b/c", community="1:2:3"))["community"] == "1:2:3"
-    raises(lambda: gateway.parse_code(code(v=1, user="u", **{"pass": "p"}, base="a/b/c", community="x/#")), "community")
+    assert gateway.parse_code(code(v=1, user="u", **{"pass": "p"}, base="energyboxx/sken/abc"))["community"] == "energyboxx/sken", \
+        "the community comes from the base topic"
+    raises(lambda: gateway.parse_code(code(v=1, user="u", **{"pass": "p"}, base="energyboxx/sken/community")), "base topic")
     std = base64.b64encode(json.dumps({"v": 1, "user": "u?>>", "pass": "p~~?", "base": "a/b/c"}).encode()).decode()
     assert gateway.parse_code(std)["user"] == "u?>>", "standard base64 from the studio is accepted"
 
@@ -222,6 +224,17 @@ def test_review_fixes():
     assert homes[0].notification("empty") != homes[1].notification("empty") != homes[1].notification("rejected")
 
 
+def test_community_subscription():
+    gateway.CA_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "ca.crt")
+    h = gateway.Home(gateway.parse_code(code(v=1, user="u", **{"pass": "p"}, base="energyboxx/sken/abc")), {}, "Home", True)
+    client = gateway.make_client(h, "t", community=gateway.Community("t", True))
+    subscribed = []
+    client.subscribe = lambda topic, qos=0: subscribed.append((topic, qos))
+    client.publish = lambda *a, **k: type("I", (), {"rc": 0})()
+    client.on_connect(client, None, {}, 0)
+    assert subscribed == [("energyboxx/sken/community/#", 1)], subscribed
+
+
 def result(message_id, data, success=True):
     return {"id": message_id, "type": "result", "success": success, "result": data}
 
@@ -273,21 +286,21 @@ def test_community():
     gateway.set_state, original = (lambda _token, entity_id, body: posted.append((entity_id, body))), gateway.set_state
     try:
         c = gateway.Community("token", flip=True)
-        c.on_message("energyboxx/prod/community/1:2:3/community_power_result_kw", b"-2.5")
-        c.on_message("energyboxx/prod/community/1:2:3/community_import_price_eur", b"0.31")
-        c.on_message("energyboxx/prod/community/1:2:3/community_Status!", b"ok")
-        c.on_message("energyboxx/prod/community/1:2:3/power", b"1")
+        c.on_message("energyboxx/sken/community/community_power_result_kw", b"-2.5")
+        c.on_message("energyboxx/sken/community/community_import_price_eur", b"0.31")
+        c.on_message("energyboxx/sken/community/community_Status!", b"ok")
+        c.on_message("energyboxx/sken/community/power", b"1")
         for _ in range(50):
             if len(posted) == 3:
                 break
             time.sleep(0.02)
         assert posted[0] == ("sensor.community_power_result_kw", {"state": "2.5", "attributes": {
-            "friendly_name": "community power result kw", "source_topic": "energyboxx/prod/community/1:2:3/community_power_result_kw",
+            "friendly_name": "community power result kw", "source_topic": "energyboxx/sken/community/community_power_result_kw",
             "state_class": "measurement", "unit_of_measurement": "kW", "device_class": "power"}}), posted[0]
         assert posted[1][1]["attributes"]["unit_of_measurement"] == "€/kWh" and "device_class" not in posted[1][1]["attributes"]
         assert posted[2][0] == "sensor.community_status" and "state_class" not in posted[2][1]["attributes"]
         assert "sensor.power" not in c.values, "a field outside community_* never becomes an entity"
-        c.on_message("energyboxx/prod/community/1:2:3/community_a/price_eur", b"1")
+        c.on_message("energyboxx/sken/community/community_a/price_eur", b"1")
         assert "sensor.community_a_price_eur" in c.values, "nested topics keep their full path"
         time.sleep(0.1)
         posted.clear()
@@ -298,7 +311,7 @@ def test_community():
             time.sleep(0.02)
         assert len(posted) == len(c.values) == 4, "a Home Assistant restart gets every value back"
         unflipped = gateway.Community("token", flip=False)
-        unflipped.on_message("energyboxx/prod/community/1/community_power_result_kw", b"-2.5")
+        unflipped.on_message("energyboxx/sken/community/community_power_result_kw", b"-2.5")
         assert unflipped.values["sensor.community_power_result_kw"]["state"] == "-2.5"
     finally:
         gateway.set_state = original
