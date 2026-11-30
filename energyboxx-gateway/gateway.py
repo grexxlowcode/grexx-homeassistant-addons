@@ -306,8 +306,12 @@ class Community:
         threading.Thread(target=self.deliver, daemon=True).start()
 
     def on_message(self, topic, payload):
-        field = topic.rsplit("/", 1)[-1]
-        entity_id = "sensor." + (re.sub(r"[^a-z0-9_]", "", field.lower()) or "unknown")
+        field = "_".join(topic.split("/")[4:])
+        entity_id = "sensor." + re.sub(r"[^a-z0-9_]", "", field.lower())
+        # Only community_* names, so a field can never overwrite one of the user's own entities.
+        if not entity_id.startswith("sensor.community_"):
+            log.debug("Ignoring community topic %s", topic)
+            return
         value = payload.decode("utf-8", "replace") if isinstance(payload, bytes) else str(payload)
         if self.flip and entity_id == "sensor.community_power_result_kw" and is_number(value):
             value = repr(-float(value) + 0.0)
@@ -446,6 +450,8 @@ def make_client(home, token, community=None):
                 dismiss(token, home.notification("rejected"))
             rejected[0] = False
             home.resend_all = True
+            # 0.2/0.3 published a retained inventory here; clear it so nothing reads a stale one.
+            client.publish(conn["base"] + "/inventory", "", qos=1, retain=True)
             if community:
                 prefix = "/".join(conn["base"].split("/")[:2])
                 client.subscribe("{0}/community/{1}/#".format(prefix, conn["community"]), qos=1)

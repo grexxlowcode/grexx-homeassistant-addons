@@ -20,8 +20,7 @@ ICON = "mdi:transmission-tower"
 
 TIMEOUT = 30
 
-# The sign of sensor.community_power_result_kw depends on flip_power_result_kw,
-# so the explanation in the dashboard is substituted at build time.
+# The sign hint follows flip_power_result_kw.
 SIGN_HINT_TOKEN = "RESULT_SIGN_HINT"
 SIGN_HINT_FLIPPED = (
     "positive means the community is exporting more than it imports, "

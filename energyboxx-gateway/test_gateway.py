@@ -274,7 +274,8 @@ def test_community():
         c = gateway.Community("token", flip=True)
         c.on_message("energyboxx/prod/community/1:2:3/community_power_result_kw", b"-2.5")
         c.on_message("energyboxx/prod/community/1:2:3/community_import_price_eur", b"0.31")
-        c.on_message("energyboxx/prod/community/1:2:3/Community Status!", b"ok")
+        c.on_message("energyboxx/prod/community/1:2:3/community_Status!", b"ok")
+        c.on_message("energyboxx/prod/community/1:2:3/power", b"1")
         for _ in range(50):
             if len(posted) == 3:
                 break
@@ -283,16 +284,20 @@ def test_community():
             "friendly_name": "community power result kw", "source_topic": "energyboxx/prod/community/1:2:3/community_power_result_kw",
             "state_class": "measurement", "unit_of_measurement": "kW", "device_class": "power"}}), posted[0]
         assert posted[1][1]["attributes"]["unit_of_measurement"] == "€/kWh" and "device_class" not in posted[1][1]["attributes"]
-        assert posted[2][0] == "sensor.communitystatus" and "state_class" not in posted[2][1]["attributes"]
+        assert posted[2][0] == "sensor.community_status" and "state_class" not in posted[2][1]["attributes"]
+        assert "sensor.power" not in c.values, "a field outside community_* never becomes an entity"
+        c.on_message("energyboxx/prod/community/1:2:3/community_a/price_eur", b"1")
+        assert "sensor.community_a_price_eur" in c.values, "nested topics keep their full path"
+        time.sleep(0.1)
         posted.clear()
         c.restore()
         for _ in range(50):
-            if len(posted) == 3:
+            if len(posted) == len(c.values):
                 break
             time.sleep(0.02)
-        assert len(posted) == 3, "a Home Assistant restart gets every value back"
+        assert len(posted) == len(c.values) == 4, "a Home Assistant restart gets every value back"
         unflipped = gateway.Community("token", flip=False)
-        unflipped.on_message("x/community/1/community_power_result_kw", b"-2.5")
+        unflipped.on_message("energyboxx/prod/community/1/community_power_result_kw", b"-2.5")
         assert unflipped.values["sensor.community_power_result_kw"]["state"] == "-2.5"
     finally:
         gateway.set_state = original

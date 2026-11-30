@@ -89,6 +89,8 @@ def sensors(states):
         if not state["entity_id"].startswith("sensor."):
             continue
         attributes = state.get("attributes") or {}
+        if "source_topic" in attributes:
+            continue
         unit = attributes.get("unit_of_measurement")
         for kind, units in UNITS.items():
             if unit in units:
@@ -132,8 +134,8 @@ class SaveError(ValueError):
 
 def build_options(current, request):
     """New add-on options from the page; an empty code field keeps the stored code of that home."""
-    homes = request.get("homes")
-    if not isinstance(homes, list):
+    homes = request.get("homes") if isinstance(request, dict) else None
+    if not isinstance(homes, list) or not all(isinstance(home, dict) for home in homes):
         raise SaveError("the request has no homes")
     single = (current.get("connection_code") or "").strip()
     stored = [single] if single else [entry.get("code") or "" for entry in current.get("homes") or []]
@@ -238,8 +240,8 @@ def make_handler(gateway, remote_access=None):
                 self.send_error(404)
                 return
             try:
-                length = int(self.headers.get("Content-Length") or 0)
-                request = json.loads(self.rfile.read(min(length, 256 * 1024)) or b"{}")
+                length = max(0, min(int(self.headers.get("Content-Length") or 0), 256 * 1024))
+                request = json.loads(self.rfile.read(length) or b"{}")
                 options = build_options(read_options(), request)
                 result = supervisor("/addons/self/options", {"options": options})
                 if result.get("result") != "ok":

@@ -56,6 +56,8 @@ def test_build_options():
     assert remote_only["connection_code"] == "" and remote_only["remote_access_code"], "remote access without measurements"
 
     raises(lambda: setup_page.build_options({}, {"homes": []}), setup_page.SaveError, "paste a connection code")
+    raises(lambda: setup_page.build_options({}, []), setup_page.SaveError, "no homes")
+    raises(lambda: setup_page.build_options({}, {"homes": ["x"]}), setup_page.SaveError, "no homes")
     raises(lambda: setup_page.build_options({}, {"homes": [{"source": None, "code": ""}]}), setup_page.SaveError, "home 1 has no")
     raises(lambda: setup_page.build_options({}, {"homes": [{"code": "nope"}]}), setup_page.SaveError, "not valid")
     raises(lambda: setup_page.build_options(current, {"homes": [{"source": 0}, {"code": current["connection_code"]}]}),
@@ -73,11 +75,13 @@ def test_page_state():
         "sensor.w": {"entity_id": "sensor.w", "state": "7", "attributes": {"unit_of_measurement": "W"}},
         "sensor.t": {"entity_id": "sensor.t", "state": "21", "attributes": {"unit_of_measurement": "°C"}},
         "light.x": {"entity_id": "light.x", "state": "on", "attributes": {"unit_of_measurement": "W"}},
+        "sensor.community_power_import_kw": {"entity_id": "sensor.community_power_import_kw", "state": "1",
+                                             "attributes": {"unit_of_measurement": "kW", "source_topic": "x"}},
     }
     g.prefs = {"energy_sources": [{"type": "grid", "stat_energy_from": "sensor.p1", "power_config": {"stat_rate": "sensor.w"}}]}
     state = setup_page.page_state(g, {"connection_code": code(), "ev_in": "sensor.ev", "remote_access_code": access_code()})
     assert [s["entity_id"] for s in state["sensors"]["energy"]] == ["sensor.p1"]
-    assert [s["entity_id"] for s in state["sensors"]["power"]] == ["sensor.w"], "only sensors with a matching unit"
+    assert [s["entity_id"] for s in state["sensors"]["power"]] == ["sensor.w"], "matching unit, not the community's own sensors"
     assert state["dashboard"]["electricity_used"] == ["sensor.p1"] and state["dashboard"]["power_export"] == ["sensor.w"]
     assert state["homes"] == [{"code_set": True, "dashboard": True, "choices": dict(
         {f: [] for f in setup_page.FIELDS}, ev_in=["sensor.ev"])}]
