@@ -73,15 +73,15 @@ The code is base64 (standard or URL-safe, padding optional) of a JSON object:
 ```json
 {"v": 1, "host": "ess.grexxconnect.com", "port": 8883,
  "user": "<broker user>", "pass": "<broker password>",
- "base": "energyboxx/<community key>/<home id>",
- "remote": {"home": "<tunnel home id>", "secret": "<hex HMAC>"}}
+ "base": "energyboxx/<community key>/<case id with : → ->",
+ "remote": {"home": "<case id with : → ->", "secret": "<hex HMAC>"}}
 ```
 
 | Field | Required | Notes |
 |---|---|---|
 | `v` | yes | Format version, must be `1`. |
 | `user`, `pass` | yes | The community's Energylink username and password (broker user `<community key>-publisher`). |
-| `base` | yes | `energyboxx/<community key>/<home id>`: the community's **Energylink mqtt key** and the home's random id (its `Statestream base topic`, at least 128 bits; regenerate it to revoke a code). Exactly 3 non-empty segments, no `+` or `#`, and the last one is not `community`. |
+| `base` | yes | `energyboxx/<community key>/<home id>`: the community's **Energylink mqtt key** and the home's case id with `:` replaced by `-` (e.g. `1-10174-32857`, the same value as `remote.home`). Exactly 3 non-empty segments, no `+` or `#`, and the last one is not `community`. |
 | `remote` | no | Remote access: `home` (DNS label, e.g. the case id with `:` → `-`) and `secret`. |
 | `host`, `port` | no | Default `ess.grexxconnect.com:8883`. |
 
