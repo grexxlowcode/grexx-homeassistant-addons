@@ -44,18 +44,18 @@ The code is URL-safe base64 (padding optional) of a JSON object:
 | Field | Required | Notes |
 |---|---|---|
 | `v` | yes | Format version, must be `1`. |
-| `home` | yes | Lower-case DNS label (`a-z`, `0-9`, `-`, max 63). The UI is served at `https://<home>.ha.grexxconnect.com`. Use a random id, not a guessable one. |
-| `secret` | yes | At least 16 characters of `A-Z a-z 0-9 _ -`; use 128 bits or more of randomness. The tunnel server stores its sha256 (k8s repo, `auto/ha-tunnel`). |
+| `home` | yes | Lower-case DNS label (`a-z`, `0-9`, `-`, max 63). The UI is served at `https://<home>.ha.grexxconnect.com`. |
+| `secret` | yes | `base64url(HMAC-SHA256(key, home))` without padding, made by the platform. The tunnel server holds the same key (k8s repo, `auto/ha-tunnel`). |
 | `server`, `port` | no | Default `ha.grexxconnect.com:7000`. The server certificate must be publicly trusted. |
 
-Generate a test code:
+Generate a test code (needs the tunnel server's key):
 
 ```bash
-python3 -c 'import base64,json,secrets;print(base64.urlsafe_b64encode(json.dumps({"v":1,"home":"test1","secret":secrets.token_urlsafe(24)}).encode()).decode().rstrip("="))'
+python3 -c 'import base64,hashlib,hmac,json,sys;k,h=sys.argv[1:];s=base64.urlsafe_b64encode(hmac.new(k.encode(),h.encode(),hashlib.sha256).digest()).rstrip(b"=").decode();print(base64.urlsafe_b64encode(json.dumps({"v":1,"home":h,"secret":s}).encode()).decode().rstrip("="))' "<key>" test1
 ```
 
 ## How it works
 
 1. Reads the access code and writes the frp client configuration.
 2. Checks Home Assistant's login providers (see above), then starts nginx on `127.0.0.1:8099`. nginx forwards to Home Assistant using the port and HTTP/HTTPS setting from the Supervisor, and removes `X-Forwarded-*` headers. Otherwise Home Assistant refuses requests that come through a proxy.
-3. Starts `frpc`, which logs in to the tunnel server with the home's secret over TLS, verifying the server certificate, and registers the home's subdomain. It sends a heartbeat every 30 seconds, and the server re-checks the secret on each one.
+3. Starts `frpc`, which logs in to the tunnel server with the home's secret over TLS, verifying the server certificate, and registers the home's subdomain. It sends a heartbeat every 30 seconds, and the server re-checks the signature on each one.
