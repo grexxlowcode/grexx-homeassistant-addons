@@ -36,7 +36,7 @@ For every mapped sensor the add-on sends its state, unit and timestamp when it c
 
 ## Community data
 
-When the connection code names a community, the add-on subscribes to `energyboxx/<env>/community/<community>/#` on the same connection and sets every `community_*` field as a Home Assistant sensor `sensor.<field>` (other fields are ignored, so no existing entity is overwritten) (for example `sensor.community_power_import_kw`, in kW; `…_price_eur` in €/kWh). It also creates the "Energyboxx Flow Params" dashboard. After a Home Assistant restart the sensors are set again. With `homes` in different communities, only the first home's community is shown.
+The add-on subscribes to `energyboxx/<community key>/community/#` on the same connection (the community key is the middle part of `base`) and sets every `community_*` field as a Home Assistant sensor `sensor.<field>` (other fields are ignored, so no existing entity is overwritten) (for example `sensor.community_power_import_kw`, in kW; `…_price_eur` in €/kWh). It also creates the "Energyboxx Flow Params" dashboard. After a Home Assistant restart the sensors are set again. With `homes` in different communities, only the first home's community is shown.
 
 ## Remote access
 
@@ -73,25 +73,25 @@ The code is base64 (standard or URL-safe, padding optional) of a JSON object:
 ```json
 {"v": 1, "host": "ess.grexxconnect.com", "port": 8883,
  "user": "<broker user>", "pass": "<broker password>",
- "base": "energyboxx/<env>/<secret>", "community": "<community case id>",
+ "base": "energyboxx/<community key>/<home id>",
  "remote": {"home": "<tunnel home id>", "secret": "<hex HMAC>"}}
 ```
 
 | Field | Required | Notes |
 |---|---|---|
 | `v` | yes | Format version, must be `1`. |
-| `user`, `pass` | yes | Broker credentials. |
-| `base` | yes | Topic prefix: the device gateway's `GATEWAY_BASE_TOPIC` (e.g. `energyboxx/prod`) plus the home's `homeBaseTopic`, exactly 3 non-empty segments, no `+` or `#`. While a shared broker account is used, make the last segment a random secret (at least 128 bits) so homes cannot write to each other's topics. Regenerate it to revoke a code. |
+| `user`, `pass` | yes | The community's Energylink username and password (broker user `<community key>-publisher`). |
+| `base` | yes | `energyboxx/<community key>/<home id>`: the community's **Energylink mqtt key** and the home's random id (its `Statestream base topic`, at least 128 bits; regenerate it to revoke a code). Exactly 3 non-empty segments, no `+` or `#`, and the last one is not `community`. |
 | `remote` | no | Remote access: `home` (DNS label, e.g. the case id with `:` → `-`) and `secret`. |
-| `community` | no | The home's community case id; the add-on then shows that community's live data. No `/`, `+` or `#`. |
 | `host`, `port` | no | Default `ess.grexxconnect.com:8883`. |
 
-Extra fields are ignored. The broker account needs write access to `base/energyboxx/#` and read access to the community topics only. With a shared account, give it write-only access to homes' topics so it cannot discover other homes, and keep the `energyboxx` segment so it cannot overwrite `energyboxx/<env>/community/<id>/...`:
+Extra fields are ignored. The community's broker account (`<community key>-publisher`) already has `topic readwrite energyboxx/<community key>/#`, which covers both the measurements and the community data; no other topics are used. Note that this lets a code holder read the whole community subtree, including other homes' topics.
+
+Topics:
 
 ```
-user <shared user>
-topic write energyboxx/<env>/+/energyboxx/#
-topic read energyboxx/<env>/community/#
+up:   energyboxx/<community key>/<home id>/energyboxx/<key>/<entity_id>/{state,unit_of_measurement,last_updated}
+down: energyboxx/<community key>/community/<field>
 ```
 
 `remote` is optional: `{"home": "<tunnel home id>", "secret": "<hex HMAC-SHA256 of home with the tunnel key>"}` (plus optional `server`, `port`; default `ha.grexxconnect.com:443`). With it the add-on offers remote access; the signing scheme is in the k8s repository (`auto/ha-tunnel/readme.md`). With `homes`, the first code that has `remote` is used.
