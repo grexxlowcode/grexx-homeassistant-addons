@@ -1,6 +1,7 @@
 name: "Energyboxx Flow Params"
 description: "Shows your Energyboxx community's live power flow and prices in Home Assistant"
-version: "1.4.0"
+version: "1.4.1"
+stage: deprecated
 slug: "energyboxx"
 init: false
 homeassistant: "2024.11.0"

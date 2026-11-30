@@ -1,5 +1,7 @@
 # Energyboxx Flow Params Add-on
 
+> **Deprecated:** this add-on is replaced by the **Energyboxx** add-on in this repository, which does measurements, community data and remote access in one place, set up on one page. Install Energyboxx, set it up there, then uninstall this add-on.
+
 Home Assistant add-on that shows your Energyboxx community's live power flow and prices. It subscribes to the Energyboxx community MQTT topics, exposes each subtopic as a `sensor.community_*` entity, and keeps an "Energyboxx Flow Params" dashboard up to date.
 
 ## Configuration

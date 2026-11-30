@@ -1,5 +1,7 @@
 # Energyboxx Remote Access — Documentation
 
+> **Deprecated:** this add-on is replaced by the **Energyboxx** add-on in this repository, which does measurements, community data and remote access in one place, set up on one page. Install Energyboxx, set it up there, then uninstall this add-on.
+
 Requires Home Assistant 2024.11.0 or newer on a 64-bit system (`aarch64` or `amd64`).
 
 ## Options

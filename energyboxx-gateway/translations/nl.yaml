@@ -1,7 +1,7 @@
 configuration:
   connection_code:
     name: Koppelcode
-    description: Kopieer deze van de pagina "Home Assistant koppelen" van je woning op het Energyboxx-platform.
+    description: 'Makkelijker: gebruik de instellingenpagina (Open web UI). Kopieer deze van de pagina "Home Assistant koppelen" van je woning op het Energyboxx-platform.'
   electricity_used:
     name: Stroomverbruik
     description: Sensoren voor netverbruik (meter of tarief 1 en 2), gescheiden door komma's. Leeg = uit het Energie-dashboard.
@@ -41,6 +41,15 @@ configuration:
   homes:
     name: Woningen
     description: 'Alleen als deze Home Assistant meerdere Energyboxx-woningen bedient: per woning de code en sensoren.'
+  flip_power_result_kw:
+    name: Gemeenschapsresultaat omdraaien
+    description: Toon het gemeenschapsresultaat positief als de gemeenschap teruglevert.
+  remote_access:
+    name: Toegang op afstand
+    description: Laat het Energyboxx-supportteam deze Home Assistant openen. Makkelijker via de instellingenpagina.
+  remote_access_code:
+    name: Toegangscode
+    description: Van je woning op het Energyboxx-platform.
   log_level:
     name: Logniveau
     description: Hoeveel de add-on in zijn log schrijft. Kies debug om elke verzonden waarde te zien.

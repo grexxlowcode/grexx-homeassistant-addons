@@ -1,80 +1,75 @@
-# Energyboxx Gateway — Documentation
+# Energyboxx — Documentation
 
 Requires Home Assistant 2024.11.0 or newer on a 64-bit system (`aarch64` or `amd64`).
 
-## Options
+## Setup page
 
-| Option | Required | Description |
-|---|---|---|
-| `connection_code` | for one home | The code from your home's "Connect Home Assistant" page on the Energyboxx platform. |
-| sensor fields (below) | no | Override which sensor is sent as which measurement. Several sensors: separate them with commas. |
-| `homes` | for several homes | One entry per Energyboxx home that this Home Assistant serves: `code` plus the sensor fields. |
-| `log_level` | no | `debug`, `info` (default), `warning` or `error`. Hidden under "Show unused optional configuration options". `debug` logs every value sent. |
+Everything is set up on the add-on's own page: **Settings → Apps → Energyboxx → Open web UI**, or **Energyboxx** in the sidebar. It is in Dutch or English, following your browser, and contains step-by-step instructions. The page:
 
-### What is sent as what
+- takes the **connection code** (and, for one Home Assistant that serves several Energyboxx homes, one code per home);
+- shows per measurement a dropdown of matching sensors (kWh, W, m³, %) with their current value, and what the Energy dashboard fills in automatically;
+- switches **remote access** on or off and takes its **remote access code**;
+- shows live whether measurements are sent, community data arrives and remote access is on.
 
-With one `connection_code`, the add-on reads your **Energy dashboard** (Settings → Dashboards → Energy) and sends:
+Saving writes the add-on options and restarts the add-on. Codes are never shown back on the page. The page is only reachable through Home Assistant (ingress), for Home Assistant administrators.
 
-| Sensor field | Energyboxx measurement | From the Energy dashboard |
-|---|---|---|
-| `electricity_used` | `electricityUsed1`, `electricityUsed2` | Grid consumption, first and second meter or tariff |
-| `electricity_delivered` | `electricityDelivered1`, `electricityDelivered2` | Grid return, first and second |
-| `gas` | `gas` | First gas source |
-| `power` / `power_export` | `currentPower` / `currentPowerExport` | Grid power: a two-sensor setup as is; a single sensor is split into import (positive) and export (negative) |
-| `solar` | `solarOut` | Solar power sensor (W) of each solar source |
-| `battery_out` / `battery_in` | `batteryOut` (discharge) / `batteryIn` (charge) | Battery power, split the same way |
-| `battery_soc` | `batterySoc` | Battery state of charge |
-| `ev_in`, `ev_out`, `heat_pump` | `evIn`, `evOut`, `heatPumpIn` | Not in the Energy dashboard: fill these in yourself |
+The Configuration tab holds the same options for advanced use:
 
-A field you fill in replaces what the Energy dashboard gives for that measurement; `electricity_used` and `electricity_delivered` take over both tariffs, and `power`/`power_export` and `battery_in`/`battery_out` take over both directions. Sensors you fill in are sent as they are, so use sensors that are positive in their direction (for example a separate import and export power sensor). External statistics (for example from an energy supplier's integration) are not sensors and are skipped.
+| Option | Description |
+|---|---|
+| `connection_code` | The connection code of a single home. |
+| sensor fields | Override per measurement which sensors are sent; several sensors separated by commas. |
+| `homes` | One entry per Energyboxx home: `code` plus the sensor fields. |
+| `flip_power_result_kw` | Show the community result as positive when the community exports (default on). |
+| `remote_access`, `remote_access_code` | Remote access on/off and its code. |
+| `log_level` | `debug`, `info` (default), `warning` or `error`. |
 
-### One Home Assistant, several homes
-
-Leave `connection_code` empty and add one entry per home under `homes`, each with its own code and its own sensors (the Energy dashboard describes only one home, so it is not used here):
-
-```yaml
-homes:
-  - code: <code of home A>
-    electricity_used: sensor.meter_a_t1, sensor.meter_a_t2
-    power: sensor.meter_a_power
-  - code: <code of home B>
-    electricity_used: sensor.meter_b_t1, sensor.meter_b_t2
-```
-
-## What is sent
+### What is sent
 
 Only the sensors mapped above, and only while they have a numeric state and a unit. Nothing else from your Home Assistant leaves your home. The log lists what is sent as what. A sensor that becomes `unavailable` or `unknown` is not sent until it has a value again. If Home Assistant itself stops responding, the add-on stops repeating values and reconnects.
 
 For every mapped sensor the add-on sends its state, unit and timestamp when it changes, and repeats the latest value every 20 seconds so the platform knows it is still current.
 
-For the platform's setup page the add-on also sends an **inventory**: what is mapped to which measurement, and (only for a single `connection_code`) the list of energy, power, gas and battery sensors with their name, unit and device, plus the sensors chosen in the Energy dashboard (not your prices, costs or individual devices). With `homes`, each home only receives its own mapping. Sensor changes are sent right away; device and Energy dashboard changes within 15 minutes.
+## Community data
+
+When the connection code names a community, the add-on subscribes to `energyboxx/<env>/community/<community>/#` on the same connection and sets every field as a Home Assistant sensor `sensor.<field>` (for example `sensor.community_power_import_kw`, in kW; `…_price_eur` in €/kWh). It also creates the "Energyboxx Flow Params" dashboard. After a Home Assistant restart the sensors are set again. With `homes` in different communities, only the first home's community is shown.
+
+## Remote access
+
+With remote access on and a remote access code set, the add-on opens one outgoing, encrypted connection (a WebSocket on `wss://ha.grexxconnect.com`, port 443) through which Energyboxx support can open this Home Assistant's web interface from the Energyboxx network. Nothing is opened on your router and Home Assistant still asks for a login.
+
+- Home Assistant sees support as a connection from inside your system, so users marked "Can only log in from the local network" can also log in through remote access. Give them strong passwords too.
+- For your safety remote access stops (and tells you why) when Home Assistant lets the add-on's network in without a password (`trusted_networks`) or is not set up yet. It checks this every 15 seconds and pauses while the check cannot run.
+- Switch it off on the setup page at any time; the connection ends immediately.
 
 ## How it works
 
 1. Reads the connection code(s) and connects to the Energyboxx broker over TLS, one connection per home.
 2. Connects to Home Assistant over its WebSocket API, reads all states and the Energy dashboard, and follows `state_changed` events.
 3. Publishes each mapped sensor as `<base>/energyboxx/<measurement>/<entity_id>/unit_of_measurement` (retained), `.../last_updated` and `.../state` (QoS 1).
-4. Publishes the inventory as retained JSON on `<base>/inventory`.
-5. Reconnects by itself when the broker or Home Assistant is unavailable.
+4. Receives community data and sets it as Home Assistant sensors.
+5. Runs `frpc` (0.72) and nginx for remote access; nginx strips `X-Forwarded-*` headers, which Home Assistant would otherwise refuse.
+6. Serves the setup page on the ingress port. Reconnects by itself when the broker, the tunnel or Home Assistant is unavailable.
 
 ## Troubleshooting
 
-Problems show up as a notification in Home Assistant (the bell in the sidebar).
+Problems show up as a notification in Home Assistant (the bell in the sidebar), and on the setup page.
 
-- **"cannot start: no connection code is set" / "not valid" / "incomplete"** — copy the code again from the Energyboxx platform; it is one long line of letters and digits.
-- **"broker rejected the connection code"** — the code was regenerated or revoked. Generate a new one on the platform.
-- **The platform shows no devices** — the add-on log says "No entities/devices for the inventory"; Home Assistant refused to list its registries. Restart the add-on and report the log line to Energyboxx support.
-- **"nothing is sent to Energyboxx yet"** — set up the Energy dashboard, or fill in the sensor fields in the Configuration tab.
-- **A measurement is missing or wrong** — the log lists what is sent as what; fix it in the Energy dashboard or fill in the sensor field. Set `log_level` to `debug` to see every value sent.
+- **"not connected: no connection code is set" / "not valid" / "incomplete"** — copy the code again from the Energyboxx platform onto the setup page.
+- **"broker rejected the connection code"** — the code was regenerated or revoked. Copy the new one from the platform.
+- **"nothing is sent to Energyboxx yet"** — set up the Energy dashboard, or choose the sensors on the setup page.
+- **A measurement is missing or wrong** — choose the right sensor on the setup page; the current value next to each choice helps. Set `log_level` to `debug` to see every value sent.
+- **"The Energyboxx tunnel rejected the remote access code"** — copy the remote access code again from the platform.
+- **"remote access stopped"** — see Remote access above (`trusted_networks` or onboarding).
 
 ## For platform developers: connection code format
 
-The code is URL-safe base64 (padding optional) of a JSON object:
+The code is base64 (standard or URL-safe, padding optional) of a JSON object:
 
 ```json
 {"v": 1, "host": "ess.grexxconnect.com", "port": 8883,
  "user": "<broker user>", "pass": "<broker password>",
- "base": "energyboxx/<env>/<secret>"}
+ "base": "energyboxx/<env>/<secret>", "community": "<community case id>"}
 ```
 
 | Field | Required | Notes |
@@ -82,34 +77,18 @@ The code is URL-safe base64 (padding optional) of a JSON object:
 | `v` | yes | Format version, must be `1`. |
 | `user`, `pass` | yes | Broker credentials. |
 | `base` | yes | Topic prefix: the device gateway's `GATEWAY_BASE_TOPIC` (e.g. `energyboxx/prod`) plus the home's `homeBaseTopic`, exactly 3 non-empty segments, no `+` or `#`. While a shared broker account is used, make the last segment a random secret (at least 128 bits) so homes cannot write to each other's topics. Regenerate it to revoke a code. |
+| `community` | no | The home's community case id; the add-on then shows that community's live data. No `/`, `+` or `#`. |
 | `host`, `port` | no | Default `ess.grexxconnect.com:8883`. |
 
-Extra fields are ignored. The broker account needs write access to `base/energyboxx/#` and `base/inventory` only. With a shared account, give it write-only access so it cannot discover other homes' topics, and keep the `energyboxx`/`inventory` segment so it cannot overwrite `energyboxx/<env>/community/<id>/...`:
+Extra fields are ignored. The broker account needs write access to `base/energyboxx/#` and read access to the community topics only. With a shared account, give it write-only access to homes' topics so it cannot discover other homes, and keep the `energyboxx` segment so it cannot overwrite `energyboxx/<env>/community/<id>/...`:
 
 ```
 user <shared user>
 topic write energyboxx/<env>/+/energyboxx/#
-topic write energyboxx/<env>/+/inventory
+topic read energyboxx/<env>/community/#
 ```
 
-## For platform developers: inventory format
-
-Retained, QoS 1, on `<base>/inventory`:
-
-```json
-{"v": 1, "generated_at": "<ISO time>",
- "energy": {"energy_sources": [{"type": "grid", "flow_from": [{"stat_energy_from": "sensor.p1_import"}],
-                                "flow_to": [{"stat_energy_to": "sensor.p1_export"}]},
-                               {"type": "solar", "stat_energy_from": "sensor.solar_energy"}]},
- "sensors": [{"entity_id": "sensor.p1_power", "name": "P1 power", "device_class": "power",
-              "state_class": "measurement", "unit": "W",
-              "device": {"name": "P1 Meter", "manufacturer": "HomeWizard", "model": "HWE-P1"}}],
- "mapping": {"electricityUsed1": ["sensor.p1_import"], "currentPower": ["sensor.p1_power"]}}
-```
-
-With `homes`, each home's inventory has `"energy": null`, `"sensors": []` and only its own `mapping`.
-
-`energy` is `null` when the Energy dashboard is not set up. Per source only `type` and the `stat_*` sensor fields (except `stat_cost`) are kept from Home Assistant's `energy/get_prefs`. `device` is `null` for sensors without a device, or when Home Assistant refused to list devices (the add-on logs "No devices for the inventory").
+The remote access code is a separate code; its format is in the k8s repository (`auto/ha-tunnel/readme.md`).
 
 Generate a test code:
 

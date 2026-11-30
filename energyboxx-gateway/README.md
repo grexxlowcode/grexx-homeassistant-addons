@@ -1,12 +1,15 @@
-# Energyboxx Gateway Add-on
+# Energyboxx Add-on
 
-Home Assistant add-on that sends your energy sensors (P1 meter, solar, battery, EV charger, gas) to the Energyboxx platform, so your home counts in your energy community.
+Connects your Home Assistant to the Energyboxx platform:
+
+- **Measurements:** your P1 meter, solar panels, home battery, EV charger, heat pump and gas meter go to Energyboxx, so your home counts in your energy community.
+- **Community:** your community's live power flow and prices show up as sensors and on the "Energyboxx Flow Params" dashboard.
+- **Remote access:** if you want, the Energyboxx support team can open this Home Assistant when you ask for help, without opening anything on your router.
 
 ## Usage
 
-1. Open your home's "Connect Home Assistant" page on the Energyboxx platform and copy the connection code.
-2. Install this add-on, paste the code in its Configuration tab and start it.
-3. The add-on reads your Energy dashboard to know which sensor is which. For an EV charger or heat pump, or to change a choice, fill in the sensor fields in the Configuration tab.
-4. One Home Assistant for several homes: add one entry per home under `homes`, each with its own code and sensors.
+1. Install the add-on and start it.
+2. Click **Open web UI** (or **Energyboxx** in the sidebar).
+3. Follow the steps on that page: paste your codes from the Energyboxx platform, check the measurements and save.
 
 See [DOCS.md](DOCS.md) for details.

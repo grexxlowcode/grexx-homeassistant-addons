@@ -3,6 +3,7 @@
 import base64
 import json
 import math
+import time
 
 import gateway
 
@@ -51,6 +52,7 @@ def test_parse_code():
         "user": "u",
         "password": "p",
         "base": "eb/prod/abc",
+        "community": None,
     }
     assert gateway.parse_code(code(v=1, user="u", **{"pass": "p"}, base="a/b/c", host="h", port=1))["port"] == 1
     raises(lambda: gateway.parse_code(""), "no connection code")
@@ -61,6 +63,10 @@ def test_parse_code():
     raises(lambda: gateway.parse_code(code(v=1, user="u", **{"pass": "p"}, base="a/#/c")), "base topic")
     raises(lambda: gateway.parse_code(code(v=1, user="u", **{"pass": "p"}, base="a//c")), "base topic")
     raises(lambda: gateway.parse_code(code(v=1, user="u", **{"pass": "p"}, base="a/b/c", port="x")), "port")
+    assert gateway.parse_code(code(v=1, user="u", **{"pass": "p"}, base="a/b/c", community="1:2:3"))["community"] == "1:2:3"
+    raises(lambda: gateway.parse_code(code(v=1, user="u", **{"pass": "p"}, base="a/b/c", community="x/#")), "community")
+    std = base64.b64encode(json.dumps({"v": 1, "user": "u?>>", "pass": "p~~?", "base": "a/b/c"}).encode()).decode()
+    assert gateway.parse_code(std)["user"] == "u?>>", "standard base64 from the studio is accepted"
 
 
 def conn(base="a/b/c"):
@@ -222,13 +228,13 @@ def result(message_id, data, success=True):
 def test_handle_message():
     g = gateway.Gateway([home({"electricity_used": ["sensor.x"]})], "token")
     gateway.handle_message(result(2, [sensor("sensor.x", "1")]), g, {2: "states"})
-    assert "sensor.x" in g.homes[0].latest and "sensor.x" in g.inventory.sensors and g.inventory.loaded
+    assert "sensor.x" in g.homes[0].latest and g.loaded
     gateway.handle_message({"type": "event", "event": {"data": {"entity_id": "sensor.x", "new_state": None}}}, g, {})
     assert "sensor.x" not in g.homes[0].latest and "sensor.x" not in g.states
 
     g.update(sensor("sensor.gone", "1"))
     gateway.handle_message(result(5, []), g, {5: "states"})
-    assert "sensor.gone" not in g.states and "sensor.gone" not in g.inventory.sensors, "missing from a snapshot"
+    assert "sensor.gone" not in g.states, "missing from a snapshot"
 
     dash = gateway.Gateway([home()], "token")
     gateway.handle_message(result(2, [sensor("sensor.t1_in", "7")]), dash, {2: "states"})
@@ -261,53 +267,35 @@ def test_load_homes():
     raises(lambda: gateway.load_homes({"connection_code": c, "homes": [{"code": c}]}), "used twice")
 
 
-def test_inventory():
-    own = home()
-    g = gateway.Gateway([own, home({"gas": ["sensor.g"]}, use_dashboard=False, base="a/b/d")], "token")
-    requests = {3: "energy", 4: "entities", 5: "devices"}
-    gateway.handle_message(result(2, [sensor("sensor.p1", "unavailable")]), g, {2: "states"})
-    assert "sensor.p1" in g.inventory.sensors, "unavailable sensors stay listed"
-    assert not g.inventory.ready()
-
-    gateway.handle_message(result(3, None, success=False), g, requests)
-    assert gateway.energy_sources({
-        "energy_sources": [
-            {"type": "grid", "flow_from": [{"stat_energy_from": "sensor.in", "stat_cost": "sensor.c",
-                                            "entity_energy_price": "sensor.p"}], "cost_adjustment_day": 1},
-            {"type": "battery", "stat_energy_from": "sensor.out", "stat_energy_to": "sensor.in2",
-             "power_config": {"stat_rate": "sensor.bp"}},
-        ],
-        "device_consumption": [{"stat_consumption": "sensor.washer"}],
-    }) == {"energy_sources": [
-        {"type": "grid", "flow_from": [{"stat_energy_from": "sensor.in"}]},
-        {"type": "battery", "stat_energy_from": "sensor.out", "stat_energy_to": "sensor.in2",
-         "power_config": {"stat_rate": "sensor.bp"}},
-    ]}, "costs, prices and devices are not shared"
-    gateway.handle_message(result(4, [{"entity_id": "sensor.p1", "device_id": "d1"}]), g, requests)
-    gateway.handle_message(
-        result(5, [{"id": "d1", "name": "P1", "name_by_user": None, "manufacturer": "HW", "model": "P1"}]), g, requests,
-    )
-    assert g.inventory.ready() and not requests
-    assert g.inventory.build(own) == {
-        "v": 1, "energy": None, "mapping": {},
-        "sensors": [{
-            "entity_id": "sensor.p1", "name": None, "device_class": "energy", "state_class": None,
-            "unit": "kWh", "device": {"name": "P1", "manufacturer": "HW", "model": "P1"},
-        }],
-    }
-    assert g.inventory.build(g.homes[1]) == {"v": 1, "energy": None, "sensors": [], "mapping": {"gas": ["sensor.g"]}}, \
-        "a shared Home Assistant only tells each home its own mapping"
-
-    g.tick()
-    topic, payload, qos, retain = own.client.sent[-1]
-    assert (topic, qos, retain) == ("a/b/c/inventory", 1, True) and json.loads(payload)["generated_at"]
-    assert g.homes[1].client.sent[-1][0] == "a/b/d/inventory"
-    own.client.sent.clear()
-    g.tick()
-    assert own.client.sent == [], "unchanged inventory is not resent"
-    own.resend_all = True
-    g.tick()
-    assert own.client.sent[-1][0] == "a/b/c/inventory", "reconnect resends the inventory"
+def test_community():
+    posted = []
+    gateway.set_state, original = (lambda _token, entity_id, body: posted.append((entity_id, body))), gateway.set_state
+    try:
+        c = gateway.Community("token", flip=True)
+        c.on_message("energyboxx/prod/community/1:2:3/community_power_result_kw", b"-2.5")
+        c.on_message("energyboxx/prod/community/1:2:3/community_import_price_eur", b"0.31")
+        c.on_message("energyboxx/prod/community/1:2:3/Community Status!", b"ok")
+        for _ in range(50):
+            if len(posted) == 3:
+                break
+            time.sleep(0.02)
+        assert posted[0] == ("sensor.community_power_result_kw", {"state": "2.5", "attributes": {
+            "friendly_name": "community power result kw", "source_topic": "energyboxx/prod/community/1:2:3/community_power_result_kw",
+            "state_class": "measurement", "unit_of_measurement": "kW", "device_class": "power"}}), posted[0]
+        assert posted[1][1]["attributes"]["unit_of_measurement"] == "€/kWh" and "device_class" not in posted[1][1]["attributes"]
+        assert posted[2][0] == "sensor.communitystatus" and "state_class" not in posted[2][1]["attributes"]
+        posted.clear()
+        c.restore()
+        for _ in range(50):
+            if len(posted) == 3:
+                break
+            time.sleep(0.02)
+        assert len(posted) == 3, "a Home Assistant restart gets every value back"
+        unflipped = gateway.Community("token", flip=False)
+        unflipped.on_message("x/community/1/community_power_result_kw", b"-2.5")
+        assert unflipped.values["sensor.community_power_result_kw"]["state"] == "-2.5"
+    finally:
+        gateway.set_state = original
 
 
 if __name__ == "__main__":
