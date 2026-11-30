@@ -49,5 +49,5 @@ homeassistant_api: true
 hassio_api: true
 ingress: true
 ingress_port: 8099
-panel_icon: mdi:transmission-tower
+panel_icon: mdi:home-lightning-bolt
 panel_title: Energyboxx

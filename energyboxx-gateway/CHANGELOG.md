@@ -4,6 +4,8 @@
 ### Changed
 - Solar, battery, EV and heat pump are sent as energy meter readings (kWh) instead of power (W), because Energyboxx calculates the energy per quarter from them. From the Energy dashboard: solar energy produced → `solarOut`, battery energy charged/discharged → `batteryIn`/`batteryOut`. The setup page offers only kWh sensors for these. Sensors you picked by hand for them as power sensors have to be chosen again.
 
+- Sidebar icon: a house with a lightning bolt (`mdi:home-lightning-bolt`).
+
 ### Fixed
 - DOCS: the "What is sent as what" table and the section on several homes are back.
 
