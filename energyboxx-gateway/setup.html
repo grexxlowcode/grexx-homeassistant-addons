@@ -132,29 +132,25 @@
     <ol class="steps" id="steps"></ol>
   </section>
 
-  <section id="remote">
-    <div class="card">
-      <h2><span class="num">1</span><span data-t="remoteTitle"></span></h2>
-      <p class="lead" data-t="remoteLead"></p>
-      <label class="switch"><span data-t="remoteOn"></span><input type="checkbox" id="remote-on"></label>
-      <label class="f"><span data-t="remoteCode"></span><input type="password" id="remote-code" autocomplete="off"></label>
-      <div id="remote-state"></div>
-      <ul class="checks" id="remote-safety"></ul>
-    </div>
-  </section>
-
   <section id="connect">
     <div class="card">
-      <h2><span class="num">2</span><span data-t="connectTitle"></span></h2>
+      <h2><span class="num">1</span><span data-t="connectTitle"></span></h2>
       <p class="lead" data-t="connectLead"></p>
       <div id="homes"></div>
       <button class="ghost" id="add-home" type="button" data-t="addHome"></button>
+      <div class="group" id="remote">
+        <h3 data-t="remoteTitle"></h3>
+        <p class="lead" data-t="remoteLead"></p>
+        <label class="switch"><span data-t="remoteOn"></span><input type="checkbox" id="remote-on"></label>
+        <div id="remote-state"></div>
+        <ul class="checks" id="remote-safety"></ul>
+      </div>
     </div>
   </section>
 
   <section id="measurements">
     <div class="card">
-      <h2><span class="num">3</span><span data-t="measTitle"></span></h2>
+      <h2><span class="num">2</span><span data-t="measTitle"></span></h2>
       <p class="lead" data-t="measLead"></p>
       <div id="dash-callout"></div>
       <div id="meas"></div>
@@ -163,7 +159,7 @@
 
   <section id="community">
     <div class="card">
-      <h2><span class="num">4</span><span data-t="commTitle"></span></h2>
+      <h2><span class="num">3</span><span data-t="commTitle"></span></h2>
       <p class="lead" data-t="commLead"></p>
       <label class="switch"><span data-t="flip"></span><input type="checkbox" id="flip"></label>
     </div>
@@ -188,17 +184,17 @@
 const T = {
   en: {
     tagline: "Connect this Home Assistant to your Energyboxx energy community.",
-    tabs: { start: "Get started", remote: "Remote access", connect: "Connection", measurements: "Measurements", community: "Community", help: "Help" },
+    tabs: { start: "Get started", connect: "Connection & remote access", measurements: "Measurements", community: "Community", help: "Help" },
     startTitle: "Get started",
     startLead: "Set up everything on this page; you do not need the add-on's Configuration tab.",
     steps: [
-      ["Copy your codes", "Open your home on the Energyboxx platform and copy the connection code (and, if you want remote support, the remote access code)."],
-      ["Paste your codes", "The remote access code at the top (optional), the connection code under Connection. One Home Assistant for several homes? Add a home per code."],
+      ["Copy your connection code", "Open your home on the Energyboxx platform and copy the connection code. It connects your measurements, your community and, if included, remote support."],
+      ["Paste it", "Under Connection below. One Home Assistant for several homes? Add a home per code."],
       ["Set up the Energy dashboard", "In Home Assistant: Settings → Dashboards → Energy. Your meters, solar panels and battery are then recognised automatically."],
       ["Check the measurements", "Every measurement shows its sensor and current value. Choose the EV charger and heat pump yourself."],
       ["Save", "The add-on restarts and starts sending. The tiles at the top show when data flows."],
     ],
-    connectTitle: "Connection",
+    connectTitle: "Connection & remote access",
     connectLead: "The connection code links this Home Assistant to your home on the Energyboxx platform.",
     homeOne: "Your home", home: "Home {n}", newHome: "new", connected: "connected", notConnected: "not connected",
     code: "Connection code", codeSaved: "Saved · paste a new code to replace it", codeEmpty: "Paste the connection code from the Energyboxx platform",
@@ -221,7 +217,7 @@ const T = {
     flip: "Show the community result as positive when the community exports",
     remoteTitle: "Remote access",
     remoteLead: "Lets the Energyboxx support team open this Home Assistant when you ask for help.",
-    remoteOn: "Allow remote access", remoteCode: "Remote access code",
+    remoteOn: "Allow remote access", remoteMissing: "Your connection code does not include remote access. Ask Energyboxx for a code with remote access if you want support to be able to help remotely.",
     remoteSafety: ["The connection goes out from your home; nothing is opened on your router.", "Only the Energyboxx support team can reach it, from our own network.", "Home Assistant still asks for a login.", "Switch it off here at any time."],
     remoteStatus: { off: "Off", waiting: "Starting…", on: "On", rejected: "Code rejected", unreachable: "Cannot reach Energyboxx", refused: "Stopped for your safety", error: "Error" },
     refused: { trusted_networks: "Home Assistant lets this add-on's network log in without a password (trusted_networks). Remove it and restart Home Assistant.", onboarding: "Finish setting up Home Assistant first." },
@@ -235,7 +231,7 @@ const T = {
       ["Nothing arrives on the platform", "Check that the Measurements tile says \"connected\" and shows a recent time. If not, copy the connection code again from the platform and save."],
       ["A measurement shows the wrong value", "Pick a different sensor under Measurements; the current value next to each choice helps. Energy is in kWh, power in W."],
       ["My Energy dashboard has more meters", "The first two grid meters are sent as tariff 1 and 2. A second gas meter or water is not sent."],
-      ["Remote access says the code was rejected", "Copy the remote access code again from the platform. Still rejected? Contact Energyboxx support."],
+      ["Remote access says the code was rejected", "Copy the connection code again from the platform. Still rejected? Contact Energyboxx support."],
       ["Remote access stopped for my safety", "Home Assistant lets this add-on in without a password (trusted_networks) or is not set up yet. Fix that, then restart the add-on."],
     ],
     save: "Save and restart", saving: "Saving…", saved: "Saved. Restarting…", restarted: "Saved and restarted.", slow: "Saved. Still restarting; reload in a moment.",
@@ -243,17 +239,17 @@ const T = {
   },
   nl: {
     tagline: "Koppel deze Home Assistant aan je Energyboxx-energiegemeenschap.",
-    tabs: { start: "Aan de slag", remote: "Toegang op afstand", connect: "Koppeling", measurements: "Metingen", community: "Gemeenschap", help: "Hulp" },
+    tabs: { start: "Aan de slag", connect: "Koppeling & toegang op afstand", measurements: "Metingen", community: "Gemeenschap", help: "Hulp" },
     startTitle: "Aan de slag",
     startLead: "Je stelt alles op deze pagina in; het tabblad Configuratie van de add-on heb je niet nodig.",
     steps: [
-      ["Kopieer je codes", "Open je woning op het Energyboxx-platform en kopieer de koppelcode (en, als je hulp op afstand wilt, de toegangscode)."],
-      ["Plak je codes", "De toegangscode bovenaan (optioneel), de koppelcode bij Koppeling. Eén Home Assistant voor meerdere woningen? Voeg per code een woning toe."],
+      ["Kopieer je koppelcode", "Open je woning op het Energyboxx-platform en kopieer de koppelcode. Die koppelt je metingen, je gemeenschap en, als hij erin zit, hulp op afstand."],
+      ["Plak hem", "Hieronder bij Koppeling. Eén Home Assistant voor meerdere woningen? Voeg per code een woning toe."],
       ["Stel het Energie-dashboard in", "In Home Assistant: Instellingen → Dashboards → Energie. Je meters, zonnepanelen en batterij worden dan automatisch herkend."],
       ["Controleer de metingen", "Bij elke meting zie je de sensor en de huidige waarde. Kies de laadpaal en warmtepomp zelf."],
       ["Opslaan", "De add-on herstart en begint te versturen. De tegels bovenaan laten zien wanneer er data loopt."],
     ],
-    connectTitle: "Koppeling",
+    connectTitle: "Koppeling & toegang op afstand",
     connectLead: "De koppelcode verbindt deze Home Assistant met je woning op het Energyboxx-platform.",
     homeOne: "Je woning", home: "Woning {n}", newHome: "nieuw", connected: "verbonden", notConnected: "niet verbonden",
     code: "Koppelcode", codeSaved: "Opgeslagen · plak een nieuwe code om te vervangen", codeEmpty: "Plak de koppelcode van het Energyboxx-platform",
@@ -276,7 +272,7 @@ const T = {
     flip: "Toon het gemeenschapsresultaat positief als de gemeenschap teruglevert",
     remoteTitle: "Toegang op afstand",
     remoteLead: "Laat het Energyboxx-supportteam deze Home Assistant openen als je om hulp vraagt.",
-    remoteOn: "Toegang op afstand toestaan", remoteCode: "Toegangscode",
+    remoteOn: "Toegang op afstand toestaan", remoteMissing: "Je koppelcode bevat geen toegang op afstand. Vraag Energyboxx om een code met toegang op afstand als je hulp op afstand wilt.",
     remoteSafety: ["De verbinding gaat van jouw huis naar buiten; er wordt niets opengezet op je router.", "Alleen het Energyboxx-supportteam kan erbij, vanaf ons eigen netwerk.", "Home Assistant vraagt nog steeds om in te loggen.", "Je zet het hier op elk moment uit."],
     remoteStatus: { off: "Uit", waiting: "Bezig met starten…", on: "Aan", rejected: "Code geweigerd", unreachable: "Energyboxx niet bereikbaar", refused: "Gestopt voor je veiligheid", error: "Fout" },
     refused: { trusted_networks: "Home Assistant laat het netwerk van deze add-on zonder wachtwoord binnen (trusted_networks). Haal dat weg en herstart Home Assistant.", onboarding: "Rond eerst de installatie van Home Assistant af." },
@@ -290,7 +286,7 @@ const T = {
       ["Er komt niets aan op het platform", "Controleer of de tegel Metingen \"verbonden\" zegt en een recente tijd toont. Zo niet: kopieer de koppelcode opnieuw van het platform en sla op."],
       ["Een meting toont een verkeerde waarde", "Kies bij Metingen een andere sensor; de huidige waarde naast elke keuze helpt. Energie is in kWh, vermogen in W."],
       ["Mijn Energie-dashboard heeft meer meters", "De eerste twee netmeters gaan als tarief 1 en 2. Een tweede gasmeter of water wordt niet verstuurd."],
-      ["Toegang op afstand zegt dat de code is geweigerd", "Kopieer de toegangscode opnieuw van het platform. Nog steeds geweigerd? Neem contact op met Energyboxx-support."],
+      ["Toegang op afstand zegt dat de code is geweigerd", "Kopieer de koppelcode opnieuw van het platform. Nog steeds geweigerd? Neem contact op met Energyboxx-support."],
       ["Toegang op afstand is gestopt voor mijn veiligheid", "Home Assistant laat deze add-on zonder wachtwoord binnen (trusted_networks) of is nog niet ingesteld. Los dat op en herstart de add-on."],
     ],
     save: "Opslaan en herstarten", saving: "Opslaan…", saved: "Opgeslagen. Herstarten…", restarted: "Opgeslagen en herstart.", slow: "Opgeslagen. Nog bezig met herstarten; laad zo opnieuw.",
@@ -430,6 +426,7 @@ function renderRemote() {
   const r = state.status.remote;
   const box = document.getElementById("remote-state");
   box.replaceChildren();
+  if (!state.remote_available) { box.append(el("div", { class: "callout" }, "ℹ️", el("span", {}, L.remoteMissing))); return; }
   if (r.status === "off") return;
   const level = { on: "ok", refused: "warn", rejected: "warn", error: "warn" }[r.status] || "";
   let text = L.remoteStatus[r.status] || r.status;
@@ -462,9 +459,6 @@ async function load() {
     : [{ source: null, code: "", code_set: false, choices: emptyChoices() }];
   document.getElementById("flip").checked = state.flip_power_result_kw !== false;
   document.getElementById("remote-on").checked = state.remote_enabled;
-  const rc = document.getElementById("remote-code");
-  rc.value = "";
-  rc.placeholder = state.remote_code_set ? L.codeSaved : L.codeEmpty;
   renderAll();
 }
 
@@ -488,7 +482,6 @@ document.getElementById("save").addEventListener("click", async () => {
   const body = {
     flip_power_result_kw: document.getElementById("flip").checked,
     remote_access: document.getElementById("remote-on").checked,
-    remote_access_code: document.getElementById("remote-code").value.trim(),
     homes: usedHomes.map((h) => ({ source: h.source, code: h.code.trim(),
       choices: Object.fromEntries(Object.entries(h.choices).map(([f, v]) => [f, v.filter(Boolean)])) })),
   };

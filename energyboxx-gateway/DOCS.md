@@ -12,7 +12,7 @@ Everything is set up on the add-on's own page: **Settings → Apps → Energybox
 
 - takes the **connection code** (and, for one Home Assistant that serves several Energyboxx homes, one code per home);
 - shows per measurement a dropdown of matching sensors (kWh, W, m³, %) with their current value, and what the Energy dashboard fills in automatically;
-- switches **remote access** on or off and takes its **remote access code**;
+- switches **remote access** on or off (when the connection code includes it);
 - shows live whether measurements are sent, community data arrives and remote access is on.
 
 Saving writes the add-on options and restarts the add-on. Codes are never shown back on the page. The page is only reachable through Home Assistant (ingress), for Home Assistant administrators.
@@ -25,7 +25,7 @@ The Configuration tab holds the same options for advanced use:
 | sensor fields | Override per measurement which sensors are sent; several sensors separated by commas. |
 | `homes` | One entry per Energyboxx home: `code` plus the sensor fields. |
 | `flip_power_result_kw` | Show the community result as positive when the community exports (default on). |
-| `remote_access`, `remote_access_code` | Remote access on/off and its code. |
+| `remote_access` | Remote access on/off (default on) when the connection code includes it. |
 | `log_level` | `debug`, `info` (default), `warning` or `error`. |
 
 ### What is sent
@@ -40,7 +40,7 @@ When the connection code names a community, the add-on subscribes to `energyboxx
 
 ## Remote access
 
-With remote access on and a remote access code set, the add-on opens one outgoing, encrypted connection (a WebSocket on `wss://ha.grexxconnect.com`, port 443) through which Energyboxx support can open this Home Assistant's web interface from the Energyboxx network. Nothing is opened on your router and Home Assistant still asks for a login.
+With remote access on and a connection code that includes remote access, the add-on opens one outgoing, encrypted connection (a WebSocket on `wss://ha.grexxconnect.com`, port 443) through which Energyboxx support can open this Home Assistant's web interface from the Energyboxx network. Nothing is opened on your router and Home Assistant still asks for a login.
 
 - Home Assistant sees support as a connection from inside your system, so users marked "Can only log in from the local network" can also log in through remote access. Give them strong passwords too.
 - For your safety remote access stops (and tells you why) when Home Assistant lets the add-on's network in without a password (`trusted_networks`) or is not set up yet. It checks this every 15 seconds and pauses while the check cannot run.
@@ -63,7 +63,7 @@ Problems show up as a notification in Home Assistant (the bell in the sidebar), 
 - **"broker rejected the connection code"** — the code was regenerated or revoked. Copy the new one from the platform.
 - **"nothing is sent to Energyboxx yet"** — set up the Energy dashboard, or choose the sensors on the setup page.
 - **A measurement is missing or wrong** — choose the right sensor on the setup page; the current value next to each choice helps. Set `log_level` to `debug` to see every value sent.
-- **"The Energyboxx tunnel rejected the remote access code"** — copy the remote access code again from the platform.
+- **"The Energyboxx tunnel rejected the remote access part of the connection code"** — copy the connection code again from the platform.
 - **"remote access stopped"** — see Remote access above (`trusted_networks` or onboarding).
 
 ## For platform developers: connection code format
@@ -73,7 +73,8 @@ The code is base64 (standard or URL-safe, padding optional) of a JSON object:
 ```json
 {"v": 1, "host": "ess.grexxconnect.com", "port": 8883,
  "user": "<broker user>", "pass": "<broker password>",
- "base": "energyboxx/<env>/<secret>", "community": "<community case id>"}
+ "base": "energyboxx/<env>/<secret>", "community": "<community case id>",
+ "remote": {"home": "<tunnel home id>", "secret": "<hex HMAC>"}}
 ```
 
 | Field | Required | Notes |
@@ -81,6 +82,7 @@ The code is base64 (standard or URL-safe, padding optional) of a JSON object:
 | `v` | yes | Format version, must be `1`. |
 | `user`, `pass` | yes | Broker credentials. |
 | `base` | yes | Topic prefix: the device gateway's `GATEWAY_BASE_TOPIC` (e.g. `energyboxx/prod`) plus the home's `homeBaseTopic`, exactly 3 non-empty segments, no `+` or `#`. While a shared broker account is used, make the last segment a random secret (at least 128 bits) so homes cannot write to each other's topics. Regenerate it to revoke a code. |
+| `remote` | no | Remote access: `home` (DNS label, e.g. the case id with `:` → `-`) and `secret`. |
 | `community` | no | The home's community case id; the add-on then shows that community's live data. No `/`, `+` or `#`. |
 | `host`, `port` | no | Default `ess.grexxconnect.com:8883`. |
 
@@ -92,7 +94,7 @@ topic write energyboxx/<env>/+/energyboxx/#
 topic read energyboxx/<env>/community/#
 ```
 
-The remote access code is a separate code; its format is in the k8s repository (`auto/ha-tunnel/readme.md`).
+`remote` is optional: `{"home": "<tunnel home id>", "secret": "<hex HMAC-SHA256 of home with the tunnel key>"}` (plus optional `server`, `port`; default `ha.grexxconnect.com:443`). With it the add-on offers remote access; the signing scheme is in the k8s repository (`auto/ha-tunnel/readme.md`). With `homes`, the first code that has `remote` is used.
 
 Generate a test code:
 

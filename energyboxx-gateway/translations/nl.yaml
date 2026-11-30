@@ -1,10 +1,7 @@
 configuration:
   remote_access:
     name: Toegang op afstand
-    description: Laat het Energyboxx-supportteam deze Home Assistant openen. Makkelijker via de instellingenpagina.
-  remote_access_code:
-    name: Toegangscode
-    description: Van je woning op het Energyboxx-platform.
+    description: Laat het Energyboxx-supportteam deze Home Assistant openen, als je koppelcode toegang op afstand bevat.
   connection_code:
     name: Koppelcode
     description: 'Makkelijker: gebruik de instellingenpagina (Open web UI). Kopieer deze van de pagina "Home Assistant koppelen" van je woning op het Energyboxx-platform.'

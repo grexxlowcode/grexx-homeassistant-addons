@@ -31,6 +31,8 @@ CA_FILE = os.environ.get("CA_FILE", "/app/ca.crt")
 
 DEFAULT_HOST = "ess.grexxconnect.com"
 DEFAULT_PORT = 8883
+TUNNEL_SERVER = "ha.grexxconnect.com"
+TUNNEL_PORT = 443
 # The device gateway drops a home from live community power when its latest reading is older than 30s.
 RESEND_AFTER = 20
 HA_RETRY_DELAY = 10
@@ -66,12 +68,30 @@ class CodeError(ValueError):
     pass
 
 
+def parse_remote(data):
+    """The optional remote access part of a connection code: the tunnel home and its signed secret."""
+    if data is None:
+        return None
+    if not isinstance(data, dict):
+        raise CodeError("the connection code has an invalid remote access part")
+    home, secret = data.get("home"), data.get("secret")
+    # These end up in TOML and in a hostname, so allow only safe characters.
+    if not (isinstance(home, str) and re.fullmatch(r"[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?", home)
+            and isinstance(secret, str) and re.fullmatch(r"[A-Za-z0-9_-]{16,}", secret)):
+        raise CodeError("the connection code has an incomplete remote access part")
+    server, port = data.get("server") or TUNNEL_SERVER, data.get("port") or TUNNEL_PORT
+    if not (isinstance(server, str) and re.fullmatch(r"[A-Za-z0-9.-]+", server)
+            and isinstance(port, int) and 1 <= port <= 65535):
+        raise CodeError("the connection code has an invalid remote access server")
+    return {"home": home, "secret": secret, "server": server, "port": port, "url": "https://{0}.{1}".format(home, server)}
+
+
 def parse_code(code):
     code = (code or "").strip()
     if not code:
         raise CodeError("no connection code is set")
     try:
-        data = json.loads(base64.urlsafe_b64decode(code + "=" * (-len(code) % 4)))
+        data = json.loads(base64.urlsafe_b64decode(re.sub(r"\s", "", code) + "=" * (-len(re.sub(r"\s", "", code)) % 4)))
     except ValueError:
         raise CodeError("the connection code is not valid") from None
     if not isinstance(data, dict) or data.get("v") != 1:
@@ -95,6 +115,7 @@ def parse_code(code):
         "password": data["pass"],
         "base": data["base"],
         "community": community,
+        "remote": parse_remote(data.get("remote")),
     }
 
 
@@ -622,9 +643,8 @@ def main():
         # Keep running without homes so the setup page can fix it.
         homes = []
         log.warning("Not sending measurements: %s. Open the add-on's setup page to set it up.", err)
-        if (options.get("connection_code") or options.get("homes")) or not options.get("remote_access_code"):
-            notify(token, "Energyboxx is not connected: {0}. Open the add-on's setup page "
-                   "(Settings → Apps → Energyboxx → Open web UI) to set it up.".format(err))
+        notify(token, "Energyboxx is not connected: {0}. Open the add-on's setup page "
+               "(Settings → Apps → Energyboxx → Open web UI) to set it up.".format(err))
     else:
         dismiss(token)
 
@@ -642,7 +662,7 @@ def main():
         threading.Thread(target=create_dashboard, args=(options,), daemon=True).start()
     import remote
     import setup_page
-    setup_page.start(gateway, remote.start(options, token))
+    setup_page.start(gateway, remote.start(homes, options, token))
 
     while True:
         try:
