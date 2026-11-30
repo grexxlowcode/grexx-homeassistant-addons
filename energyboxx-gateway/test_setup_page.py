@@ -76,7 +76,7 @@ def test_page_state():
     state = setup_page.page_state(g, {"connection_code": code(remote=REMOTE), "ev_in": "sensor.ev"})
     assert [s["entity_id"] for s in state["sensors"]["energy"]] == ["sensor.p1"]
     assert [s["entity_id"] for s in state["sensors"]["power"]] == ["sensor.w"], "matching unit, not the community's own sensors"
-    assert state["dashboard"]["electricity_used"] == ["sensor.p1"] and state["dashboard"]["power_export"] == ["sensor.w"]
+    assert state["dashboard"]["electricity_used"] == ["sensor.p1"] and state["dashboard"]["power"] == ["sensor.w"] and "power_export" not in state["dashboard"]
     assert state["homes"] == [{"code_set": True, "dashboard": True, "choices": dict(
         {f: [] for f in setup_page.FIELDS}, ev_in=["sensor.ev"])}]
     assert code(remote=REMOTE) not in json.dumps(state) and "a" * 64 not in json.dumps(state), "codes never leave the add-on"

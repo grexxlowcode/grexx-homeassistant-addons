@@ -37,13 +37,13 @@ The add-on reads your **Energy dashboard** (Settings → Dashboards → Energy) 
 | `electricity_used` | `electricityUsed1`, `electricityUsed2` | Grid consumption, first and second meter or tariff | kWh meter reading |
 | `electricity_delivered` | `electricityDelivered1`, `electricityDelivered2` | Grid return, first and second | kWh meter reading |
 | `gas` | `gas` | First gas source | m³ meter reading |
-| `power` / `power_export` | `currentPower` / `currentPowerExport` | Grid power: a two-sensor setup as is; a single sensor is split into import (positive) and export (negative) | live W |
+| `power` (and `power_export`) | `currentPower` | Grid power as one signed value: positive while importing, negative while exporting. A single signed sensor as is (an inverted one flipped); with separate import and export sensors the add-on sends import − export | live W |
 | `solar` | `solarOut` | Solar energy produced, per solar source | kWh meter reading |
 | `battery_in` / `battery_out` | `batteryIn` (charged) / `batteryOut` (discharged) | Energy into / out of the battery | kWh meter reading |
 | `battery_soc` | `batterySoc` | Battery state of charge | % |
 | `ev_in`, `ev_out`, `heat_pump` | `evIn`, `evOut`, `heatPumpIn` | Not in the Energy dashboard: choose them yourself | kWh meter reading |
 
-Solar, battery, EV and heat pump are meter readings (ever increasing kWh) because Energyboxx calculates the energy per quarter from them; only grid power is live power. A sensor you choose on the setup page (or fill in in the Configuration tab) replaces what the Energy dashboard gives for that measurement; `electricity_used` and `electricity_delivered` take over both tariffs, and `power`/`power_export` take over both directions. External statistics (for example from an energy supplier's integration) are not sensors and are skipped.
+Solar, battery, EV and heat pump are meter readings (ever increasing kWh) because Energyboxx calculates the energy per quarter from them; only grid power is live power. A sensor you choose on the setup page (or fill in in the Configuration tab) replaces what the Energy dashboard gives for that measurement; `electricity_used` and `electricity_delivered` take over both tariffs, and `power`/`power_export` together take over grid power. External statistics (for example from an energy supplier's integration) are not sensors and are skipped.
 
 ### One Home Assistant, several homes
 

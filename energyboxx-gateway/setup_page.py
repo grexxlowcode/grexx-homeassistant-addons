@@ -31,8 +31,8 @@ FIELDS = {
     "electricity_used": ("Electricity used from the grid (tariff 1, tariff 2)", "energy", 2),
     "electricity_delivered": ("Electricity returned to the grid (tariff 1, tariff 2)", "energy", 2),
     "gas": ("Gas", "gas", 1),
-    "power": ("Power from the grid", "power", 1),
-    "power_export": ("Power to the grid", "power", 1),
+    "power": ("Grid power (net)", "power", 1),
+    "power_export": ("Power to the grid (subtracted)", "power", 1),
     "solar": ("Solar energy", "energy", 0),
     "battery_in": ("Battery charged energy", "energy", 0),
     "battery_out": ("Battery discharged energy", "energy", 0),
@@ -75,10 +75,11 @@ def saved_homes(options):
 
 def dashboard_choices(prefs):
     result = {}
-    for key, entity_id, _ in gw.automap(prefs):
-        result.setdefault(KEY_FIELD[key], [])
-        if entity_id not in result[KEY_FIELD[key]]:
-            result[KEY_FIELD[key]].append(entity_id)
+    for key, entity_id, how in gw.automap(prefs):
+        field = ("power_export" if how == "-" else "power") if key == "currentPower" else KEY_FIELD[key]
+        result.setdefault(field, [])
+        if entity_id not in result[field]:
+            result[field].append(entity_id)
     return result
 
 
