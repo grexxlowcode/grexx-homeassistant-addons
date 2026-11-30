@@ -11,7 +11,7 @@ Requires Home Assistant 2024.11.0 or newer on a 64-bit system (`aarch64` or `amd
 
 ## What it does
 
-While the add-on runs, it keeps one outgoing, encrypted connection open to the Energyboxx tunnel server (`ha.grexxconnect.com`). Through that connection Energyboxx support can open the Home Assistant web interface from the Energyboxx office network.
+While the add-on runs, it keeps one outgoing, encrypted connection open to the Energyboxx tunnel server (`ha.grexxconnect.com`). Through that connection Energyboxx support can open the Home Assistant web interface from the Energyboxx office network. The address is `https://<home>.ha.grexxconnect.com`; the add-on log shows it once the connection is up.
 
 - **Nothing is opened on your router** and Home Assistant is not reachable from the internet.
 - **Only the Home Assistant web interface** is forwarded. The add-on cannot reach other devices on your network.

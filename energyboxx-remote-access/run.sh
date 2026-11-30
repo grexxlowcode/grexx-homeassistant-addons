@@ -125,7 +125,7 @@ watch_frpc() {
     case "$line" in
       *"start proxy success"*)
         notified=""
-        bashio::log.info "Remote access is on: Energyboxx support can open this Home Assistant (a Home Assistant login is still required)."
+        bashio::log.info "Remote access is on: Energyboxx support can open this Home Assistant at https://${home}.${server} (a Home Assistant login is still required)."
         dismiss_notification
         ;;
       *"unknown home or wrong secret"* | *"may only register its own subdomain"*)
