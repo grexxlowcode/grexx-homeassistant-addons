@@ -32,7 +32,7 @@ For every mapped sensor the add-on sends its state, unit and timestamp when it c
 
 ## Community data
 
-When the connection code names a community, the add-on subscribes to `energyboxx/<env>/community/<community>/#` on the same connection and sets every field as a Home Assistant sensor `sensor.<field>` (for example `sensor.community_power_import_kw`, in kW; `…_price_eur` in €/kWh). It also creates the "Energyboxx Flow Params" dashboard. After a Home Assistant restart the sensors are set again. With `homes` in different communities, only the first home's community is shown.
+When the connection code names a community, the add-on subscribes to `energyboxx/<env>/community/<community>/#` on the same connection and sets every `community_*` field as a Home Assistant sensor `sensor.<field>` (other fields are ignored, so no existing entity is overwritten) (for example `sensor.community_power_import_kw`, in kW; `…_price_eur` in €/kWh). It also creates the "Energyboxx Flow Params" dashboard. After a Home Assistant restart the sensors are set again. With `homes` in different communities, only the first home's community is shown.
 
 ## Remote access
 
