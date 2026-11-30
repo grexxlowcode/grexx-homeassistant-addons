@@ -33,13 +33,13 @@ FIELDS = {
     "gas": ("Gas", "gas", 1),
     "power": ("Power from the grid", "power", 1),
     "power_export": ("Power to the grid", "power", 1),
-    "solar": ("Solar power", "power", 0),
-    "battery_in": ("Battery charging", "power", 0),
-    "battery_out": ("Battery discharging", "power", 0),
+    "solar": ("Solar energy", "energy", 0),
+    "battery_in": ("Battery charged energy", "energy", 0),
+    "battery_out": ("Battery discharged energy", "energy", 0),
     "battery_soc": ("Battery charge level", "soc", 0),
-    "ev_in": ("EV charging", "power", 0),
-    "ev_out": ("EV discharging", "power", 0),
-    "heat_pump": ("Heat pump", "power", 1),
+    "ev_in": ("EV charged energy", "energy", 0),
+    "ev_out": ("EV discharged energy", "energy", 0),
+    "heat_pump": ("Heat pump energy", "energy", 1),
 }
 KEY_FIELD = {key: field for field, keys in gw.FIELDS.items() for key in keys}
 
