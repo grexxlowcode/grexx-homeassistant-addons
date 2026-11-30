@@ -45,13 +45,13 @@ The code is URL-safe base64 (padding optional) of a JSON object:
 |---|---|---|
 | `v` | yes | Format version, must be `1`. |
 | `home` | yes | Lower-case DNS label (`a-z`, `0-9`, `-`, max 63). The UI is served at `https://<home>.ha.grexxconnect.com`. |
-| `secret` | yes | `hex(HMAC-SHA256(key, home))`, made by the platform. The tunnel server holds the same key (k8s repo, `auto/ha-tunnel`). |
+| `secret` | yes | `hex(HMAC-SHA512(base64decode(key), home))`, made by the platform (the studio's Hash with `HMAC-SHA-512`). The tunnel server holds the same key (k8s repo, `auto/ha-tunnel`). |
 | `server`, `port` | no | Default `ha.grexxconnect.com:443`. The connection is a WebSocket over HTTPS (path `/~!frp`); the server certificate must be publicly trusted. |
 
 Generate a test code (needs the tunnel server's key):
 
 ```bash
-python3 -c 'import base64,hashlib,hmac,json,sys;k,h=sys.argv[1:];s=hmac.new(k.encode(),h.encode(),hashlib.sha256).hexdigest();print(base64.urlsafe_b64encode(json.dumps({"v":1,"home":h,"secret":s}).encode()).decode().rstrip("="))' "<key>" test1
+python3 -c 'import base64,hashlib,hmac,json,sys;k,h=sys.argv[1:];s=hmac.new(base64.b64decode(k),h.encode(),hashlib.sha512).hexdigest();print(base64.urlsafe_b64encode(json.dumps({"v":1,"home":h,"secret":s}).encode()).decode().rstrip("="))' "<key>" test1
 ```
 
 ## How it works
