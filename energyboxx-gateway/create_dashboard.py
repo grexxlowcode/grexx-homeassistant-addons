@@ -16,7 +16,7 @@ CONFIG_FILE = os.environ.get("DASHBOARD_FILE", "/app/dashboard.json")
 
 URL_PATH = "energyboxx-flow-params"
 TITLE = "Energyboxx Flow Params"
-ICON = "mdi:transmission-tower"
+ICON = "mdi:home-group"
 
 TIMEOUT = 30
 
@@ -113,8 +113,11 @@ def find_update_entity(client):
 
 def ensure_dashboard(client):
     dashboards = client.command({"type": "lovelace/dashboards/list"}) or []
-    if any(dashboard.get("url_path") == URL_PATH for dashboard in dashboards):
-        log("Dashboard '{0}' already exists.".format(URL_PATH))
+    existing = next((d for d in dashboards if d.get("url_path") == URL_PATH), None)
+    if existing:
+        if existing.get("icon") != ICON and existing.get("id"):
+            client.command({"type": "lovelace/dashboards/update", "dashboard_id": existing["id"], "icon": ICON})
+            log("Updated the icon of dashboard '{0}'.".format(URL_PATH))
         return
 
     client.command(

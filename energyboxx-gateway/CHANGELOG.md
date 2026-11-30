@@ -3,6 +3,7 @@
 ## [1.3.1] - 2026-11-30
 ### Changed
 - Sidebar icon: a house with a lightning bolt (`mdi:home-lightning-bolt`).
+- The "Energyboxx Flow Params" dashboard icon is a group of homes (`mdi:home-group`); existing dashboards are updated on start.
 
 ## [1.3.0] - 2026-11-30
 ### Changed
