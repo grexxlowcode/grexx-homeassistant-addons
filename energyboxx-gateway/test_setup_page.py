@@ -212,6 +212,26 @@ def test_auth_guard():
         ha.shutdown()
 
 
+def test_update_entity():
+    import create_dashboard
+
+    class Registry:
+        def __init__(self, entries):
+            self.entries = entries
+
+        def command(self, _payload):
+            return self.entries
+
+    found = create_dashboard.find_update_entity(Registry([
+        {"platform": "hassio", "unique_id": "dbd5a662_energyboxx_remote_access_version_latest", "entity_id": "update.old"},
+        {"platform": "hassio", "unique_id": "dbd5a662_energyboxx_gateway_version_latest", "entity_id": "update.energyboxx_update"},
+    ]))
+    assert found == "update.energyboxx_update", "found whatever the repository prefix and entity name"
+    assert create_dashboard.find_update_entity(Registry([{"platform": "hassio", "unique_id": "local_energyboxx_gateway_version_latest",
+                                                          "entity_id": "update.x"}])) == "update.x", "local installs too"
+    assert create_dashboard.find_update_entity(Registry([])) == create_dashboard.FALLBACK_UPDATE_ENTITY
+
+
 def test_nginx_config():
     remote.NGINX_TEMPLATE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "nginx.conf")
     config = remote.nginx_config("http://homeassistant:8123")

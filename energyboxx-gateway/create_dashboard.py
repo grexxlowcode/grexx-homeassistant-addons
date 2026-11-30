@@ -38,7 +38,9 @@ def log(message):
 
 # The update entity's id follows the add-on name at install time, so it is looked up.
 UPDATE_ENTITY_TOKEN = "ADDON_UPDATE_ENTITY"
-FALLBACK_UPDATE_ENTITY = "update.energyboxx_gateway_update"
+FALLBACK_UPDATE_ENTITY = "update.energyboxx_update"
+# The slug is <repository hash>_energyboxx_gateway (or local_energyboxx_gateway), so match on its end.
+UPDATE_UNIQUE_ID_SUFFIX = "energyboxx_gateway_version_latest"
 
 
 def load_config(update_entity):
@@ -97,16 +99,15 @@ def authenticate(ws, token):
 
 
 def find_update_entity(client):
-    unique_id = "{0}_version_latest".format(os.environ.get("ADDON_SLUG", ""))
     try:
         entries = client.command({"type": "config/entity_registry/list"}) or []
     except CommandFailed as err:
         log("Entity registry lookup failed: {0}".format(err))
         entries = []
     for entry in entries:
-        if entry.get("platform") == "hassio" and entry.get("unique_id") == unique_id:
+        if entry.get("platform") == "hassio" and str(entry.get("unique_id", "")).endswith(UPDATE_UNIQUE_ID_SUFFIX):
             return entry["entity_id"]
-    log("Update entity for '{0}' not found; using {1}.".format(unique_id, FALLBACK_UPDATE_ENTITY))
+    log("Update entity '*{0}' not found; using {1}.".format(UPDATE_UNIQUE_ID_SUFFIX, FALLBACK_UPDATE_ENTITY))
     return FALLBACK_UPDATE_ENTITY
 
 
