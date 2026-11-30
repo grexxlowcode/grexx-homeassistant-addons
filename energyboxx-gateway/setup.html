@@ -96,7 +96,27 @@
   .meas > *, .card, section { min-width: 0; }
   select { max-width: 100%; text-overflow: ellipsis; }
   .slot { display: flex; gap: 6px; align-items: center; }
-  .slot select { flex: 1; min-width: 0; }
+  .slot .picker { flex: 1; min-width: 0; }
+
+  /* Entity picker in Home Assistant's style: a field that opens a searchable list. */
+  .picker { position: relative; }
+  .picker-field { width: 100%; display: flex; align-items: center; gap: 10px; text-align: left; padding: 8px 12px; min-height: 48px; border-radius: 10px; }
+  .picker-field .ic { width: 30px; height: 30px; flex: none; display: grid; place-items: center; border-radius: 50%; background: var(--soft); font-size: 15px; }
+  .picker-field .txt { flex: 1; min-width: 0; display: grid; }
+  .picker-field .name, .opt .name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .picker-field .id, .opt .id { font-size: 12px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .picker-field .val, .opt .val { font-variant-numeric: tabular-nums; font-size: 13px; color: var(--muted); white-space: nowrap; }
+  .picker-field .chev { color: var(--muted); }
+  .picker-field.empty .name { color: var(--muted); }
+  .picker-pop { position: absolute; z-index: 20; left: 0; right: 0; top: calc(100% + 4px); background: var(--card); border: 1px solid var(--line); border-radius: 12px; box-shadow: 0 8px 28px rgba(0,0,0,.18); overflow: hidden; }
+  .picker-pop input { border: none; border-bottom: 1px solid var(--line); border-radius: 0; padding: 12px 14px; }
+  .picker-pop input:focus { outline: none; }
+  .picker-list { max-height: 300px; overflow-y: auto; padding: 4px; margin: 0; list-style: none; }
+  .opt { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-radius: 8px; cursor: pointer; }
+  .opt .txt { flex: 1; min-width: 0; display: grid; }
+  .opt.active { background: var(--soft); }
+  .opt[aria-selected="true"] .name { color: var(--brand); font-weight: 600; }
+  .picker-none { padding: 14px; color: var(--muted); font-size: 14px; }
   .live { font-variant-numeric: tabular-nums; font-size: 13px; color: var(--muted); min-width: 92px; text-align: right; }
   @media (max-width: 640px) { .meas { grid-template-columns: 1fr; } .meas .row-label { margin: 0; } .live { min-width: 0; } }
 
@@ -218,7 +238,7 @@ const T = {
     measLead: "Which sensor is which measurement. Empty choices use the Energy dashboard.",
     dashMissing: "The Energy dashboard is not set up yet. Set it up in Home Assistant (Settings → Dashboards → Energy) and most measurements fill in automatically.",
     dashMulti: "With more than one home the Energy dashboard is not used: choose the sensors per home.",
-    auto: "Automatic · {s}", notUsed: "Not used", editingHint: "You are choosing the sensors of this home. Switch homes with the buttons above.", addAnother: "+ add another", notFound: "not found",
+    auto: "Automatic · {s}", notUsed: "Not used", search: "Search sensors", noMatch: "No matching sensors", editingHint: "You are choosing the sensors of this home. Switch homes with the buttons above.", addAnother: "+ add another", notFound: "not found",
     groups: { electricity: "Electricity", gas: "Gas", solar: "Solar panels", battery: "Home battery", ev: "Electric car", heat: "Heat pump" },
     fields: {
       electricity_used: ["Used from the grid", "Meter or tariff 1 and 2"], electricity_delivered: ["Returned to the grid", "Meter or tariff 1 and 2"],
@@ -273,7 +293,7 @@ const T = {
     measLead: "Welke sensor welke meting is. Lege keuzes komen uit het Energie-dashboard.",
     dashMissing: "Het Energie-dashboard is nog niet ingesteld. Doe dat in Home Assistant (Instellingen → Dashboards → Energie), dan vullen de meeste metingen zich vanzelf.",
     dashMulti: "Met meer dan één woning wordt het Energie-dashboard niet gebruikt: kies de sensoren per woning.",
-    auto: "Automatisch · {s}", notUsed: "Niet gebruikt", editingHint: "Je kiest nu de sensoren van deze woning. Wissel van woning met de knoppen hierboven.", addAnother: "+ nog een toevoegen", notFound: "niet gevonden",
+    auto: "Automatisch · {s}", notUsed: "Niet gebruikt", search: "Zoek sensoren", noMatch: "Geen sensoren gevonden", editingHint: "Je kiest nu de sensoren van deze woning. Wissel van woning met de knoppen hierboven.", addAnother: "+ nog een toevoegen", notFound: "niet gevonden",
     groups: { electricity: "Elektriciteit", gas: "Gas", solar: "Zonnepanelen", battery: "Thuisbatterij", ev: "Elektrische auto", heat: "Warmtepomp" },
     fields: {
       electricity_used: ["Verbruik van het net", "Meter of tarief 1 en 2"], electricity_delivered: ["Teruglevering aan het net", "Meter of tarief 1 en 2"],
@@ -383,16 +403,80 @@ function renderStatus() {
   document.getElementById("status").replaceChildren(remote, meas, comm);
 }
 
+const KIND_ICON = { energy: "⚡", power: "🔌", gas: "🔥", soc: "🔋" };
+let openPicker = null;
+document.addEventListener("click", (e) => { if (openPicker && !openPicker.contains(e.target)) openPicker.close(); });
+
+function optionRow(kind, id, label) {
+  if (!id) return { icon: "", name: label, id: "", val: "" };
+  const s = sensor(kind, id);
+  return s ? { icon: KIND_ICON[kind], name: s.name, id: s.entity_id, val: `${s.state} ${s.unit}` }
+    : { icon: "⚠️", name: id, id: L.notFound, val: "" };
+}
+
+function rowNodes(row) {
+  return [el("span", { class: "ic" }, row.icon || "·"), el("span", { class: "txt" }, el("span", { class: "name" }, row.name), row.id ? el("span", { class: "id" }, row.id) : ""), row.val ? el("span", { class: "val" }, row.val) : ""];
+}
+
 function slotSelect(home, f, i) {
   const kind = state.fieldsByName[f].kind;
   const auto = homes.length === 1 && (state.dashboard[f] || [])[i];
-  const sel = el("select", { "aria-label": `${L.fields[f][0]} ${i + 1}` }, el("option", { value: "" }, auto ? fmt(L.auto, { s: optionText(kind, auto) }) : L.notUsed));
-  const picked = home.choices[f][i] || "";
-  if (picked && !sensor(kind, picked)) sel.append(el("option", { value: picked }, optionText(kind, picked)));
-  (state.sensors[kind] || []).forEach((s) => sel.append(el("option", { value: s.entity_id }, optionText(kind, s.entity_id))));
-  sel.value = picked;
-  sel.addEventListener("change", () => { home.choices[f][i] = sel.value; });
-  return sel;
+  const emptyLabel = auto ? fmt(L.auto, { s: optionRow(kind, auto, "").name }) : L.notUsed;
+  const label = `${L.fields[f][0]} ${i + 1}`;
+  const wrap = el("div", { class: "picker" });
+  const field = el("button", { type: "button", class: "picker-field", "aria-haspopup": "listbox", "aria-expanded": "false", "aria-label": label });
+  const paint = () => {
+    const picked = home.choices[f][i] || "";
+    const row = picked ? optionRow(kind, picked) : { ...optionRow(kind, auto || "", ""), name: emptyLabel, id: auto || "" };
+    field.className = "picker-field" + (picked || auto ? "" : " empty");
+    field.replaceChildren(...rowNodes(row), el("span", { class: "chev" }, "▾"));
+  };
+  wrap.close = () => { wrap.querySelector(".picker-pop")?.remove(); field.setAttribute("aria-expanded", "false"); if (openPicker === wrap) openPicker = null; };
+  const choose = (id) => { home.choices[f][i] = id; paint(); wrap.close(); field.focus(); };
+  const open = () => {
+    if (openPicker && openPicker !== wrap) openPicker.close();
+    if (wrap.querySelector(".picker-pop")) { wrap.close(); return; }
+    const search = el("input", { type: "text", placeholder: L.search, "aria-label": L.search, autocomplete: "off" });
+    const list = el("ul", { class: "picker-list", role: "listbox", "aria-label": label });
+    const pop = el("div", { class: "picker-pop" }, search, list);
+    let items = [];
+    let active = 0;
+    const render = () => {
+      const q = search.value.trim().toLowerCase();
+      const all = [{ id: "", row: { icon: "", name: emptyLabel, id: auto || "", val: "" } }]
+        .concat((state.sensors[kind] || []).map((s) => ({ id: s.entity_id, row: optionRow(kind, s.entity_id) })));
+      items = q ? all.filter((it) => it.id && (it.row.name.toLowerCase().includes(q) || it.id.toLowerCase().includes(q))) : all;
+      active = Math.max(0, items.findIndex((it) => it.id === (home.choices[f][i] || "")));
+      list.replaceChildren(...(items.length ? items.map((it, n) => {
+        const li = el("li", { class: "opt" + (n === active ? " active" : ""), role: "option", "aria-selected": String(it.id === (home.choices[f][i] || "")) }, rowNodes(it.row));
+        li.addEventListener("mousedown", (e) => { e.preventDefault(); choose(it.id); });
+        return li;
+      }) : [el("li", { class: "picker-none" }, L.noMatch)]));
+    };
+    const move = (d) => {
+      if (!items.length) return;
+      active = (active + d + items.length) % items.length;
+      [...list.children].forEach((li, n) => li.classList.toggle("active", n === active));
+      list.children[active]?.scrollIntoView({ block: "nearest" });
+    };
+    search.addEventListener("input", () => { render(); active = 0; move(0); });
+    search.addEventListener("keydown", (e) => {
+      if (e.key === "ArrowDown") { e.preventDefault(); move(1); }
+      else if (e.key === "ArrowUp") { e.preventDefault(); move(-1); }
+      else if (e.key === "Enter") { e.preventDefault(); if (items[active]) choose(items[active].id); }
+      else if (e.key === "Escape") { e.preventDefault(); wrap.close(); field.focus(); }
+    });
+    wrap.append(pop);
+    field.setAttribute("aria-expanded", "true");
+    openPicker = wrap;
+    render();
+    search.focus();
+  };
+  field.addEventListener("click", open);
+  field.addEventListener("keydown", (e) => { if (e.key === "ArrowDown" || e.key === "Enter" || e.key === " ") { e.preventDefault(); open(); } });
+  paint();
+  wrap.append(field);
+  return wrap;
 }
 
 function measRow(home, f) {

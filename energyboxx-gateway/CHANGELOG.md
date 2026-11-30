@@ -1,5 +1,9 @@
 # Changelog
 
+## [1.2.2] - 2026-11-30
+### Changed
+- Setup page: sensors are chosen with a searchable picker in Home Assistant's style (name, entity id and live value; type to filter; keyboard and Escape) instead of the browser's dropdown.
+
 ## [1.2.1] - 2026-11-30
 ### Changed
 - Setup page with several homes: every home has its own colour and badge; Measurements shows one home at a time with a home switcher and an "editing" bar; measurement sections are grey sub-cards, so homes and sections are easy to tell apart.
