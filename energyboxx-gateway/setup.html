@@ -132,9 +132,20 @@
     <ol class="steps" id="steps"></ol>
   </section>
 
+  <section id="remote">
+    <div class="card">
+      <h2><span class="num">1</span><span data-t="remoteTitle"></span></h2>
+      <p class="lead" data-t="remoteLead"></p>
+      <label class="switch"><span data-t="remoteOn"></span><input type="checkbox" id="remote-on"></label>
+      <label class="f"><span data-t="remoteCode"></span><input type="password" id="remote-code" autocomplete="off"></label>
+      <div id="remote-state"></div>
+      <ul class="checks" id="remote-safety"></ul>
+    </div>
+  </section>
+
   <section id="connect">
     <div class="card">
-      <h2><span class="num">1</span><span data-t="connectTitle"></span></h2>
+      <h2><span class="num">2</span><span data-t="connectTitle"></span></h2>
       <p class="lead" data-t="connectLead"></p>
       <div id="homes"></div>
       <button class="ghost" id="add-home" type="button" data-t="addHome"></button>
@@ -143,7 +154,7 @@
 
   <section id="measurements">
     <div class="card">
-      <h2><span class="num">2</span><span data-t="measTitle"></span></h2>
+      <h2><span class="num">3</span><span data-t="measTitle"></span></h2>
       <p class="lead" data-t="measLead"></p>
       <div id="dash-callout"></div>
       <div id="meas"></div>
@@ -152,22 +163,12 @@
 
   <section id="community">
     <div class="card">
-      <h2><span class="num">3</span><span data-t="commTitle"></span></h2>
+      <h2><span class="num">4</span><span data-t="commTitle"></span></h2>
       <p class="lead" data-t="commLead"></p>
       <label class="switch"><span data-t="flip"></span><input type="checkbox" id="flip"></label>
     </div>
   </section>
 
-  <section id="remote">
-    <div class="card">
-      <h2><span class="num">4</span><span data-t="remoteTitle"></span></h2>
-      <p class="lead" data-t="remoteLead"></p>
-      <label class="switch"><span data-t="remoteOn"></span><input type="checkbox" id="remote-on"></label>
-      <label class="f"><span data-t="remoteCode"></span><input type="password" id="remote-code" autocomplete="off"></label>
-      <div id="remote-state"></div>
-      <ul class="checks" id="remote-safety"></ul>
-    </div>
-  </section>
 
   <section id="help">
     <div class="card">
@@ -187,12 +188,12 @@
 const T = {
   en: {
     tagline: "Connect this Home Assistant to your Energyboxx energy community.",
-    tabs: { start: "Get started", connect: "Connection", measurements: "Measurements", community: "Community", remote: "Remote access", help: "Help" },
+    tabs: { start: "Get started", remote: "Remote access", connect: "Connection", measurements: "Measurements", community: "Community", help: "Help" },
     startTitle: "Get started",
     startLead: "Set up everything on this page; you do not need the add-on's Configuration tab.",
     steps: [
       ["Copy your codes", "Open your home on the Energyboxx platform and copy the connection code (and, if you want remote support, the remote access code)."],
-      ["Paste the connection code", "Under Connection below. One Home Assistant for several homes? Add a home per code."],
+      ["Paste your codes", "The remote access code at the top (optional), the connection code under Connection. One Home Assistant for several homes? Add a home per code."],
       ["Set up the Energy dashboard", "In Home Assistant: Settings → Dashboards → Energy. Your meters, solar panels and battery are then recognised automatically."],
       ["Check the measurements", "Every measurement shows its sensor and current value. Choose the EV charger and heat pump yourself."],
       ["Save", "The add-on restarts and starts sending. The tiles at the top show when data flows."],
@@ -242,12 +243,12 @@ const T = {
   },
   nl: {
     tagline: "Koppel deze Home Assistant aan je Energyboxx-energiegemeenschap.",
-    tabs: { start: "Aan de slag", connect: "Koppeling", measurements: "Metingen", community: "Gemeenschap", remote: "Toegang op afstand", help: "Hulp" },
+    tabs: { start: "Aan de slag", remote: "Toegang op afstand", connect: "Koppeling", measurements: "Metingen", community: "Gemeenschap", help: "Hulp" },
     startTitle: "Aan de slag",
     startLead: "Je stelt alles op deze pagina in; het tabblad Configuratie van de add-on heb je niet nodig.",
     steps: [
       ["Kopieer je codes", "Open je woning op het Energyboxx-platform en kopieer de koppelcode (en, als je hulp op afstand wilt, de toegangscode)."],
-      ["Plak de koppelcode", "Hieronder bij Koppeling. Eén Home Assistant voor meerdere woningen? Voeg per code een woning toe."],
+      ["Plak je codes", "De toegangscode bovenaan (optioneel), de koppelcode bij Koppeling. Eén Home Assistant voor meerdere woningen? Voeg per code een woning toe."],
       ["Stel het Energie-dashboard in", "In Home Assistant: Instellingen → Dashboards → Energie. Je meters, zonnepanelen en batterij worden dan automatisch herkend."],
       ["Controleer de metingen", "Bij elke meting zie je de sensor en de huidige waarde. Kies de laadpaal en warmtepomp zelf."],
       ["Opslaan", "De add-on herstart en begint te versturen. De tegels bovenaan laten zien wanneer er data loopt."],
@@ -363,7 +364,7 @@ function renderStatus() {
   const r = st.remote;
   const level = { on: "ok", waiting: "warn", unreachable: "warn", rejected: "err", refused: "err", error: "err" }[r.status] || "";
   const remote = tile(L.tiles.remote, level, L.remoteStatus[r.status] || r.status, r.status === "on" ? r.url.replace("https://", "") : "");
-  document.getElementById("status").replaceChildren(meas, comm, remote);
+  document.getElementById("status").replaceChildren(remote, meas, comm);
 }
 
 function slotSelect(home, f, i) {

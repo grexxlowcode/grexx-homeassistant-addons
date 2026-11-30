@@ -4,60 +4,33 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Overview
 
-Home Assistant add-on repository (GitHub: `grexxlowcode/grexx-homeassistant-addons`). It contains one add-on, **Energyboxx Flow Params** (slug `energyboxx`), which subscribes to the Energyboxx community MQTT topics on `ess.grexxconnect.com:8883` and turns every subtopic into a `sensor.community_*` entity in Home Assistant, plus an "Energyboxx Flow Params" dashboard.
+Home Assistant add-on repository (GitHub: `grexxlowcode/grexx-homeassistant-addons`). It contains one add-on, **Energyboxx** (directory `energyboxx-gateway/`, slug `energyboxx_gateway`). It connects Home Assistant to the Energyboxx platform over one MQTT connection per home and is set up on its own ingress page:
 
-The add-on only reads. It never publishes to the broker.
+- **Measurements up:** sensors mapped from the Energy dashboard or picked on the page, published on `<base>/energyboxx/<key>/<entity_id>/{unit_of_measurement,last_updated,state}`. The device gateway (`energyboxx-mqtt-subscriber`) stores them under that key.
+- **Community data down:** `energyboxx/<env>/community/<id>/community_*` becomes `sensor.community_*`, plus the "Energyboxx Flow Params" dashboard.
+- **Remote access:** frpc (wss to `ha.grexxconnect.com`) + nginx, with a fail-closed login check. Server side: k8s repo `auto/ha-tunnel`.
 
-## Repository Structure
+**Never change the slug**: existing installs would lose their options and stop receiving updates.
 
-- `energyboxx-flow-params/` — the add-on. The directory name is free; HA identifies the add-on by `slug` in `config.yaml`. **Never change the slug**: existing installs would lose their options and stop receiving updates.
-  - `config.yaml` — options schema, version, architectures (`aarch64`, `amd64`)
-  - `build.yaml` — base images (`ghcr.io/home-assistant/<arch>-base:3.22`)
-  - `Dockerfile` — installs `jq mosquitto-clients curl python3 py3-websocket-client`
-  - `run.sh` — entrypoint: installs CA, waits for HA API, checks credentials, builds the dashboard, then `exec`s the listener
-  - `mqtt_helper_listener.sh` — `mosquitto_sub` loop that writes sensors via `POST /api/states`
-  - `notify.sh` — sourced helpers to create/dismiss the HA persistent notification `energyboxx_flow_params`
-  - `create_dashboard.py` — creates/overwrites the Lovelace dashboard over the HA WebSocket API
-  - `dashboard.json` — dashboard layout with tokens `RESULT_SIGN_HINT` and `ADDON_UPDATE_ENTITY`
-  - `ca.crt` — CA for the broker's TLS certificate
-  - `translations/en.yaml`, `translations/nl.yaml` — option labels; keep both in sync
-  - `DOCS.md`, `README.md`, `CHANGELOG.md` — user-facing; update with every change and bump `version` in `config.yaml`
+## Files (`energyboxx-gateway/`)
 
-## Runtime Flow
-
-1. `run.sh` waits for `http://supervisor/core/api/` (up to 10 × 10s), then exits with a notification if username or password is empty.
-2. `create_dashboard.py` looks up the add-on's update entity in the entity registry (unique id `<full slug>_version_latest`, platform `hassio`) because its entity id depends on the add-on name at install time. Dashboard failures never stop ingest.
-3. `mqtt_helper_listener.sh`:
-   - Runs `mosquitto_sub` against the broker in an endless loop with a 30s reconnect delay.
-   - Lines starting with `Error`, `Connection error` or `Unable to connect` are broker errors: logged and shown as a notification. Any data message dismisses it.
-   - Topic → entity: strip the `community_topic` prefix, lowercase, `/` → `_`, keep `[a-z0-9_]`, prefix `sensor.`.
-   - `*_kw` gets unit `kW` + device class `power`; `*_price_eur` gets `€/kWh`; numeric values get `state_class: measurement`.
-   - `flip_power_result_kw` (UI label "Show community export as positive") negates `sensor.community_power_result_kw`.
-   - A background watcher probes the last written sensor every 60s; a 404 means HA core restarted and wiped the states, so it kills `mosquitto_sub` to reconnect and receive the broker's retained values again.
-
-## Options
-
-| Option | Notes |
-|---|---|
-| `energyboxx_mqtt_username` / `energyboxx_mqtt_password` | Required. |
-| `community_topic` | Default `community/#`. |
-| `flip_power_result_kw` | Default `true`. |
-| `log_level` | Optional (`debug`, `info`, `warning`, `error`), applied with `bashio::log.level`. Per-message lines log at debug. |
-
-Host and port are fixed in `run.sh`.
+- `gateway.py` — entrypoint: options, MQTT clients per home, HA WebSocket loop, Energy dashboard automap, community sensors, notifications.
+- `setup_page.py` + `setup.html` — the ingress page (NL/EN): `GET /api/state`, `POST /api/save` (writes options via the Supervisor, then restarts). Only the ingress IP may connect.
+- `remote.py` + `nginx.conf` — remote access (access code parsing, frpc config, nginx template, login check).
+- `create_dashboard.py` + `dashboard.json` — the Lovelace dashboard.
+- `config.yaml` (options schema, `ingress: true`), `build.yaml`, `Dockerfile` (frpc from the frp GitHub releases with sha256), `translations/en.yaml` + `nl.yaml` (keep in sync), `DOCS.md`, `README.md`, `CHANGELOG.md` — update with every change and bump `version`.
 
 ## Testing Changes
 
-There is no automated test suite. Validate locally with:
-
 ```bash
-bash -n energyboxx-flow-params/*.sh
-python3 -m py_compile energyboxx-flow-params/create_dashboard.py
-docker build --build-arg BUILD_FROM=ghcr.io/home-assistant/aarch64-base:3.22 energyboxx-flow-params
+cd energyboxx-gateway
+python3 test_gateway.py && python3 test_setup_page.py   # needs paho-mqtt and websocket-client
+python3 -m pyflakes *.py
+docker build --build-arg BUILD_FROM=ghcr.io/home-assistant/aarch64-base:3.22 --build-arg BUILD_ARCH=aarch64 .
 ```
 
-Then test in Home Assistant: the devcontainer (`.devcontainer/devcontainer.json`, task `supervisor_run`, UI on port 7123) mounts the repo as a local add-on. Rebuild and restart the add-on and check its Log tab.
+The setup page runs locally with `INGRESS_IP=*`, `OPTIONS_FILE`, `HA_WS_URL`, `HA_API_URL`, `SUPERVISOR_URL` and `HA_UPSTREAM` pointing at test services; `?lang=nl` forces Dutch. For a real Supervisor (ingress, saving, restart) use the devcontainer (`.devcontainer/devcontainer.json`, task `supervisor_run`, UI on port 7123), which mounts the repo as a local add-on.
 
 ## History
 
-Versions before 1.1.0 also published HA states upstream (mosquitto bridge `topic # both`, `mqtt_statestream`, Tailscale via `headscale.grexx.io`). All of that was removed; see `CHANGELOG.md` and git history (last publishing version: `06cd5a6`).
+The repository used to hold separate add-ons: Energyboxx Flow Params (community data), Energyboxx Remote Access (tunnel) and, before that, an add-on that published HA states upstream. They were merged into this add-on in 1.0.0; see git history.

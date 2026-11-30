@@ -2,6 +2,10 @@
 
 Requires Home Assistant 2024.11.0 or newer on a 64-bit system (`aarch64` or `amd64`).
 
+## Coming from Flow Params or Remote Access
+
+Those add-ons are no longer in this repository. Install Energyboxx, set it up on its page, then uninstall the old add-on (don't run both: they write the same sensors and dashboard). The community sensors and the "Energyboxx Flow Params" dashboard keep their names.
+
 ## Setup page
 
 Everything is set up on the add-on's own page: **Settings → Apps → Energyboxx → Open web UI**, or **Energyboxx** in the sidebar. It is in Dutch or English, following your browser, and contains step-by-step instructions. The page:
