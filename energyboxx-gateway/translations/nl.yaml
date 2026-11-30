@@ -1,0 +1,46 @@
+configuration:
+  connection_code:
+    name: Koppelcode
+    description: Kopieer deze van de pagina "Home Assistant koppelen" van je woning op het Energyboxx-platform.
+  electricity_used:
+    name: Stroomverbruik
+    description: Sensoren voor netverbruik (meter of tarief 1 en 2), gescheiden door komma's. Leeg = uit het Energie-dashboard.
+  electricity_delivered:
+    name: Stroomteruglevering
+    description: Sensoren voor teruglevering (1 en 2), gescheiden door komma's.
+  gas:
+    name: Gas
+    description: Sensor van de gasmeter.
+  power:
+    name: Vermogen van het net
+    description: Vermogenssensor voor afname van het net (W).
+  power_export:
+    name: Vermogen naar het net
+    description: Vermogenssensor voor teruglevering aan het net (W).
+  solar:
+    name: Zonnevermogen
+    description: Vermogenssensoren van zonnepanelen (W), gescheiden door komma's.
+  battery_in:
+    name: Batterij laden
+    description: Laadvermogen van de batterij (W), gescheiden door komma's.
+  battery_out:
+    name: Batterij ontladen
+    description: Ontlaadvermogen van de batterij (W), gescheiden door komma's.
+  battery_soc:
+    name: Batterijniveau
+    description: Laadniveau van de batterij (%), gescheiden door komma's.
+  ev_in:
+    name: Auto laden
+    description: Laadvermogen van de auto (W), gescheiden door komma's.
+  ev_out:
+    name: Auto ontladen
+    description: Ontlaadvermogen van de auto (vehicle-to-grid, W), gescheiden door komma's.
+  heat_pump:
+    name: Warmtepomp
+    description: Vermogenssensor van de warmtepomp (W).
+  homes:
+    name: Woningen
+    description: 'Alleen als deze Home Assistant meerdere Energyboxx-woningen bedient: per woning de code en sensoren.'
+  log_level:
+    name: Logniveau
+    description: Hoeveel de add-on in zijn log schrijft. Kies debug om elke verzonden waarde te zien.

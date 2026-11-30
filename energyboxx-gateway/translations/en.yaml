@@ -1,0 +1,46 @@
+configuration:
+  connection_code:
+    name: Connection code
+    description: Copy this from your home's "Connect Home Assistant" page on the Energyboxx platform.
+  electricity_used:
+    name: Electricity used
+    description: Grid consumption sensors (meter or tariff 1 and 2), comma-separated. Leave empty to use the Energy dashboard.
+  electricity_delivered:
+    name: Electricity delivered
+    description: Grid return sensors (1 and 2), comma-separated.
+  gas:
+    name: Gas
+    description: Gas meter sensor.
+  power:
+    name: Power from grid
+    description: Power sensor for consumption from the grid (W).
+  power_export:
+    name: Power to grid
+    description: Power sensor for return to the grid (W).
+  solar:
+    name: Solar power
+    description: Solar power sensors (W), comma-separated.
+  battery_in:
+    name: Battery charging
+    description: Battery charging power sensors (W), comma-separated.
+  battery_out:
+    name: Battery discharging
+    description: Battery discharging power sensors (W), comma-separated.
+  battery_soc:
+    name: Battery charge level
+    description: Battery state of charge sensors (%), comma-separated.
+  ev_in:
+    name: EV charging
+    description: EV charging power sensors (W), comma-separated.
+  ev_out:
+    name: EV discharging
+    description: EV discharging (vehicle-to-grid) power sensors (W), comma-separated.
+  heat_pump:
+    name: Heat pump
+    description: Heat pump power sensor (W).
+  homes:
+    name: Homes
+    description: 'Only when this Home Assistant serves several Energyboxx homes: one entry per home with its code and sensors.'
+  log_level:
+    name: Log level
+    description: How much the add-on writes to its log. Use debug to see every value it sends.
