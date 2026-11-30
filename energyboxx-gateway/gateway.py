@@ -59,7 +59,7 @@ FIELDS = {
 }
 
 # One sensor split into both directions, so overriding either side takes over the pair.
-PAIRS = ({"power", "power_export"}, {"battery_in", "battery_out"})
+PAIRS = ({"power", "power_export"},)
 
 log = logging.getLogger("energyboxx_gateway")
 
@@ -134,7 +134,7 @@ def entity(statistic_id):
 
 
 def power_routes(source, out_key, in_key):
-    """Routes for an energy-dashboard power sensor: positive flows to out_key, negative to in_key."""
+    """Routes for the energy dashboard's grid power sensor: positive flows to out_key, negative to in_key."""
     config = source.get("power_config") or {}
     if config.get("stat_rate_from") or config.get("stat_rate_to"):
         return [(out_key, entity(config.get("stat_rate_from")), None), (in_key, entity(config.get("stat_rate_to")), None)]
@@ -165,10 +165,11 @@ def automap(prefs):
                     routes += power_routes(power, "currentPower", "currentPowerExport")
                     grid_power = True
         elif kind == "solar":
-            routes.append(("solarOut", entity(source.get("stat_rate")), None))
+            routes.append(("solarOut", entity(source.get("stat_energy_from")), None))
         elif kind == "battery":
-            if source.get("power_config") or source.get("stat_rate"):
-                routes += power_routes(source, "batteryOut", "batteryIn")
+            # Energy counters: the device gateway takes differences per quarter, so not the power sensors.
+            routes.append(("batteryIn", entity(source.get("stat_energy_to")), None))
+            routes.append(("batteryOut", entity(source.get("stat_energy_from")), None))
             routes.append(("batterySoc", entity(source.get("stat_soc")), None))
         elif kind == "gas" and not gas:
             routes.append(("gas", entity(source.get("stat_energy_from")), None))

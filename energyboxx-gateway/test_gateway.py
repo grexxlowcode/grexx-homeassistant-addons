@@ -104,22 +104,22 @@ def test_automap():
         ("electricityUsed1", "sensor.t1_in", None), ("electricityUsed2", "sensor.t2_in", None),
         ("electricityDelivered1", "sensor.t1_out", None), ("electricityDelivered2", "sensor.t2_out", None),
         ("currentPower", "sensor.grid_power", "pos"), ("currentPowerExport", "sensor.grid_power", "neg"),
-        ("solarOut", "sensor.pv_w", None),
-        ("batteryOut", "sensor.b_dis", None), ("batteryIn", "sensor.b_chg", None), ("batterySoc", "sensor.b_soc", None),
+        ("solarOut", "sensor.pv_kwh", None),
+        ("batteryOut", "sensor.b_out", None), ("batteryIn", "sensor.b_in", None), ("batterySoc", "sensor.b_soc", None),
         ("gas", "sensor.gas", None),
-    ]), "a third tariff, a second gas meter, water and devices are not mapped"
+    ]), "energy counters for solar and battery; a third tariff, a second gas meter, water and devices are not mapped"
 
     legacy = {"energy_sources": [{
         "type": "grid", "flow_from": [{"stat_energy_from": "sensor.in1"}, {"stat_energy_from": "sensor.in2"}],
         "flow_to": [{"stat_energy_to": "sensor.out1"}],
         "power": [{"stat_rate": "sensor.gen", "power_config": {"stat_rate_inverted": "sensor.inv"}}],
-    }, {"type": "battery", "stat_energy_from": "x", "stat_energy_to": "y", "stat_rate": "sensor.bat"}]}
+    }, {"type": "battery", "stat_energy_from": "sensor.b_out", "stat_energy_to": "sensor.b_in", "stat_rate": "sensor.bat"}]}
     assert sorted(gateway.automap(legacy)) == sorted([
         ("electricityUsed1", "sensor.in1", None), ("electricityUsed2", "sensor.in2", None),
         ("electricityDelivered1", "sensor.out1", None),
         ("currentPower", "sensor.inv", "neg"), ("currentPowerExport", "sensor.inv", "pos"),
-        ("batteryOut", "sensor.bat", "pos"), ("batteryIn", "sensor.bat", "neg"),
-    ]), "legacy grid format, inverted grid power, signed battery power"
+        ("batteryOut", "sensor.b_out", None), ("batteryIn", "sensor.b_in", None),
+    ]), "legacy grid format, inverted grid power; battery power is ignored in favour of its energy counters"
 
     external = {"energy_sources": [{"type": "grid", "stat_energy_from": "tibber:energy", "stat_energy_to": None}]}
     assert gateway.automap(external) == [], "external statistics are not entities"

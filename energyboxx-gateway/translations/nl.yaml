@@ -21,26 +21,26 @@ configuration:
     name: Vermogen naar het net
     description: Vermogenssensor voor teruglevering aan het net (W).
   solar:
-    name: Zonnevermogen
-    description: Vermogenssensoren van zonnepanelen (W), gescheiden door komma's.
+    name: Zonne-energie
+    description: Meterstanden van de zonnepanelen (kWh), gescheiden door komma's.
   battery_in:
-    name: Batterij laden
-    description: Laadvermogen van de batterij (W), gescheiden door komma's.
+    name: Batterij geladen energie
+    description: Meterstanden van geladen energie in de batterij (kWh), gescheiden door komma's.
   battery_out:
-    name: Batterij ontladen
-    description: Ontlaadvermogen van de batterij (W), gescheiden door komma's.
+    name: Batterij ontladen energie
+    description: Meterstanden van ontladen energie uit de batterij (kWh), gescheiden door komma's.
   battery_soc:
     name: Batterijniveau
     description: Laadniveau van de batterij (%), gescheiden door komma's.
   ev_in:
-    name: Auto laden
-    description: Laadvermogen van de auto (W), gescheiden door komma's.
+    name: Auto geladen energie
+    description: Meterstanden van geladen energie in de auto (kWh), gescheiden door komma's.
   ev_out:
-    name: Auto ontladen
-    description: Ontlaadvermogen van de auto (vehicle-to-grid, W), gescheiden door komma's.
+    name: Auto ontladen energie
+    description: Meterstanden van ontladen energie uit de auto (vehicle-to-grid, kWh), gescheiden door komma's.
   heat_pump:
-    name: Warmtepomp
-    description: Vermogenssensor van de warmtepomp (W).
+    name: Warmtepomp energie
+    description: Meterstand van de warmtepomp (kWh).
   homes:
     name: Woningen
     description: 'Alleen als deze Home Assistant meerdere Energyboxx-woningen bedient: per woning de code en sensoren.'

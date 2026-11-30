@@ -28,6 +28,27 @@ The Configuration tab holds the same options for advanced use:
 | `remote_access` | Remote access on/off (default on) when the connection code includes it. |
 | `log_level` | `debug`, `info` (default), `warning` or `error`. |
 
+### What is sent as what
+
+The add-on reads your **Energy dashboard** (Settings → Dashboards → Energy) for a single home and sends:
+
+| Sensor field | Energyboxx measurement | From the Energy dashboard | Kind |
+|---|---|---|---|
+| `electricity_used` | `electricityUsed1`, `electricityUsed2` | Grid consumption, first and second meter or tariff | kWh meter reading |
+| `electricity_delivered` | `electricityDelivered1`, `electricityDelivered2` | Grid return, first and second | kWh meter reading |
+| `gas` | `gas` | First gas source | m³ meter reading |
+| `power` / `power_export` | `currentPower` / `currentPowerExport` | Grid power: a two-sensor setup as is; a single sensor is split into import (positive) and export (negative) | live W |
+| `solar` | `solarOut` | Solar energy produced, per solar source | kWh meter reading |
+| `battery_in` / `battery_out` | `batteryIn` (charged) / `batteryOut` (discharged) | Energy into / out of the battery | kWh meter reading |
+| `battery_soc` | `batterySoc` | Battery state of charge | % |
+| `ev_in`, `ev_out`, `heat_pump` | `evIn`, `evOut`, `heatPumpIn` | Not in the Energy dashboard: choose them yourself | kWh meter reading |
+
+Solar, battery, EV and heat pump are meter readings (ever increasing kWh) because Energyboxx calculates the energy per quarter from them; only grid power is live power. A sensor you choose on the setup page (or fill in in the Configuration tab) replaces what the Energy dashboard gives for that measurement; `electricity_used` and `electricity_delivered` take over both tariffs, and `power`/`power_export` take over both directions. External statistics (for example from an energy supplier's integration) are not sensors and are skipped.
+
+### One Home Assistant, several homes
+
+Add one home per code on the setup page (or under `homes` in the Configuration tab), each with its own sensors. The Energy dashboard describes only one home, so it is not used then.
+
 ### What is sent
 
 Only the sensors mapped above, and only while they have a numeric state and a unit. Nothing else from your Home Assistant leaves your home. The log lists what is sent as what. A sensor that becomes `unavailable` or `unknown` is not sent until it has a value again. If Home Assistant itself stops responding, the add-on stops repeating values and reconnects.
