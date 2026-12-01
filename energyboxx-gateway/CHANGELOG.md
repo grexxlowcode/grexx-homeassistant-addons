@@ -1,5 +1,9 @@
 # Changelog
 
+## [1.4.0] - 2026-11-30
+### Changed
+- Grid power is sent as one signed `currentPower` (W): positive while importing, negative while exporting, like the dongles. `currentPowerExport` is no longer sent. With separate import and export sensors the add-on sends import − export. Before, `currentPower` was cut off at 0, so export was missing from Energyboxx's live views.
+
 ## [1.3.1] - 2026-11-30
 ### Changed
 - Sidebar icon: a house with a lightning bolt (`mdi:home-lightning-bolt`).

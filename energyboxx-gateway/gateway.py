@@ -48,7 +48,8 @@ FIELDS = {
     "electricity_delivered": ("electricityDelivered1", "electricityDelivered2"),
     "gas": ("gas",),
     "power": ("currentPower",),
-    "power_export": ("currentPowerExport",),
+    # Subtracted from power: currentPower is net grid power, negative while exporting.
+    "power_export": ("currentPower",),
     "solar": ("solarOut",),
     "battery_in": ("batteryIn",),
     "battery_out": ("batteryOut",),
@@ -58,8 +59,8 @@ FIELDS = {
     "heat_pump": ("heatPumpIn",),
 }
 
-# One sensor split into both directions, so overriding either side takes over the pair.
-PAIRS = ({"power", "power_export"},)
+# Parts of currentPower: "+" adds a sensor, "-" subtracts it (export).
+SUBTRACT_FIELDS = {"power_export"}
 
 log = logging.getLogger("energyboxx_gateway")
 
@@ -133,16 +134,14 @@ def entity(statistic_id):
     return None
 
 
-def power_routes(source, out_key, in_key):
-    """Routes for the energy dashboard's grid power sensor: positive flows to out_key, negative to in_key."""
+def power_routes(source):
+    """currentPower parts from the energy dashboard's grid power: net, positive while importing."""
     config = source.get("power_config") or {}
     if config.get("stat_rate_from") or config.get("stat_rate_to"):
-        return [(out_key, entity(config.get("stat_rate_from")), None), (in_key, entity(config.get("stat_rate_to")), None)]
+        return [("currentPower", entity(config.get("stat_rate_from")), "+"), ("currentPower", entity(config.get("stat_rate_to")), "-")]
     if config.get("stat_rate_inverted"):
-        signed, flip = config["stat_rate_inverted"], True
-    else:
-        signed, flip = config.get("stat_rate") or source.get("stat_rate"), False
-    return [(out_key, entity(signed), "neg" if flip else "pos"), (in_key, entity(signed), "pos" if flip else "neg")]
+        return [("currentPower", entity(config["stat_rate_inverted"]), "-")]
+    return [("currentPower", entity(config.get("stat_rate") or source.get("stat_rate")), "+")]
 
 
 def automap(prefs):
@@ -162,7 +161,7 @@ def automap(prefs):
                 powers = [source]
             for power in powers:
                 if not grid_power and (power.get("power_config") or power.get("stat_rate")):
-                    routes += power_routes(power, "currentPower", "currentPowerExport")
+                    routes += power_routes(power)
                     grid_power = True
         elif kind == "solar":
             routes.append(("solarOut", entity(source.get("stat_energy_from")), None))
@@ -193,10 +192,9 @@ def manual_routes(options):
         if not entities:
             continue
         keys.update(field_keys)
-        for pair in PAIRS:
-            if field in pair:
-                keys.update(key for other in pair for key in FIELDS[other])
-        if len(field_keys) > 1:
+        if field_keys == ("currentPower",):
+            routes += [("currentPower", e, "-" if field in SUBTRACT_FIELDS else "+") for e in entities]
+        elif len(field_keys) > 1:
             if len(entities) > len(field_keys):
                 log.warning("%s has %d sensors; only the first %d are sent.", field, len(entities), len(field_keys))
             routes += [(key, e, None) for key, e in zip(field_keys, entities)]
@@ -205,13 +203,8 @@ def manual_routes(options):
     return routes, keys
 
 
-def transform(value, how):
-    value = float(value)
-    if how == "pos":
-        value = max(value, 0.0)
-    elif how == "neg":
-        value = max(-value, 0.0)
-    return repr(value + 0.0)
+def watts(value, unit):
+    return float(value) * (1000.0 if unit == "kW" else 1.0)
 
 
 def now_iso():
@@ -235,6 +228,7 @@ class Home:
         self.resend_all = False
         self.warned_empty = False
         self.last_sent = None
+        self.power_values = {}
 
     def set_mapping(self, prefs, states):
         routes = list(self.manual)
@@ -247,7 +241,11 @@ class Home:
         if mapping != self.routes:
             self.routes = mapping
             self.latest = {e: v for e, v in self.latest.items() if e in mapping}
+            self.power_values = {}
             live = {self.root(key, e) for e, targets in mapping.items() for key, _ in targets}
+            parts = self.power_parts()
+            if parts:
+                live.add(self.root("currentPower", parts[0][0]))
             for root in [r for r in self.units if r not in live]:
                 # Clear the retained unit so the broker stops advertising a measurement that is no longer sent.
                 self.client.publish(root + "/unit_of_measurement", "", qos=1, retain=True)
@@ -265,6 +263,11 @@ class Home:
     def root(self, key, entity_id):
         return "{0}/energyboxx/{1}/{2}".format(self.base, key, entity_id)
 
+    def power_parts(self):
+        """The sensors that make up currentPower, the adding ones first."""
+        parts = [(e, how) for e, targets in self.routes.items() for key, how in targets if key == "currentPower"]
+        return sorted(parts, key=lambda part: (part[1] != "+", part[0]))
+
     def mapping(self):
         result = {}
         for entity_id, targets in self.routes.items():
@@ -279,27 +282,39 @@ class Home:
         unit = (state.get("attributes") or {}).get("unit_of_measurement")
         if is_number(state.get("state")) and unit:
             self.publish(state, state["last_updated"])
-        elif self.latest.pop(entity_id, None):
-            log.info("%s: stopped sending %s (state: %s)", self.label, entity_id, state.get("state"))
+        else:
+            self.power_values.pop(entity_id, None)
+            if self.latest.pop(entity_id, None):
+                log.info("%s: stopped sending %s (state: %s)", self.label, entity_id, state.get("state"))
 
     def forget(self, entity_id):
         self.latest.pop(entity_id, None)
+        self.power_values.pop(entity_id, None)
 
     def publish(self, state, timestamp):
         entity_id = state["entity_id"]
         unit = state["attributes"]["unit_of_measurement"]
         for key, how in self.routes[entity_id]:
-            root = self.root(key, entity_id)
-            value = state["state"] if how is None else transform(state["state"], how)
-            if self.units.get(root) != unit:
-                info = self.client.publish(root + "/unit_of_measurement", unit, qos=1, retain=True)
-                if info.rc == mqtt.MQTT_ERR_SUCCESS:
-                    self.units[root] = unit
-            self.client.publish(root + "/last_updated", timestamp, qos=1)
-            self.client.publish(root + "/state", value, qos=1)
-            log.debug("%s: %s = %s %s (%s)", self.label, key, value, unit, entity_id)
+            if key == "currentPower":
+                self.power_values[entity_id] = watts(state["state"], unit) * (-1 if how == "-" else 1)
+                parts = self.power_parts()
+                if all(part in self.power_values for part, _ in parts):
+                    # One signed value, like the dongles: delivered minus returned.
+                    net = sum(self.power_values[part] for part, _ in parts)
+                    self.send(self.root(key, parts[0][0]), "W", timestamp, repr(net + 0.0), key, entity_id)
+                continue
+            self.send(self.root(key, entity_id), unit, timestamp, state["state"], key, entity_id)
         self.latest[entity_id] = (state, time.monotonic())
         self.last_sent = time.time()
+
+    def send(self, root, unit, timestamp, value, key, entity_id):
+        if self.units.get(root) != unit:
+            info = self.client.publish(root + "/unit_of_measurement", unit, qos=1, retain=True)
+            if info.rc == mqtt.MQTT_ERR_SUCCESS:
+                self.units[root] = unit
+        self.client.publish(root + "/last_updated", timestamp, qos=1)
+        self.client.publish(root + "/state", value, qos=1)
+        log.debug("%s: %s = %s %s (%s)", self.label, key, value, unit, entity_id)
 
     def resend_stale(self):
         if not self.client.is_connected():

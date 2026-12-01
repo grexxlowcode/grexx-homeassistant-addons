@@ -103,7 +103,7 @@ def test_automap():
     assert sorted(gateway.automap(PREFS)) == sorted([
         ("electricityUsed1", "sensor.t1_in", None), ("electricityUsed2", "sensor.t2_in", None),
         ("electricityDelivered1", "sensor.t1_out", None), ("electricityDelivered2", "sensor.t2_out", None),
-        ("currentPower", "sensor.grid_power", "pos"), ("currentPowerExport", "sensor.grid_power", "neg"),
+        ("currentPower", "sensor.grid_power", "+"),
         ("solarOut", "sensor.pv_kwh", None),
         ("batteryOut", "sensor.b_out", None), ("batteryIn", "sensor.b_in", None), ("batterySoc", "sensor.b_soc", None),
         ("gas", "sensor.gas", None),
@@ -117,7 +117,7 @@ def test_automap():
     assert sorted(gateway.automap(legacy)) == sorted([
         ("electricityUsed1", "sensor.in1", None), ("electricityUsed2", "sensor.in2", None),
         ("electricityDelivered1", "sensor.out1", None),
-        ("currentPower", "sensor.inv", "neg"), ("currentPowerExport", "sensor.inv", "pos"),
+        ("currentPower", "sensor.inv", "-"),
         ("batteryOut", "sensor.b_out", None), ("batteryIn", "sensor.b_in", None),
     ]), "legacy grid format, inverted grid power; battery power is ignored in favour of its energy counters"
 
@@ -126,11 +126,29 @@ def test_automap():
     assert gateway.automap(None) == []
 
 
-def test_transform():
-    assert gateway.transform("-850", "pos") == "0.0"
-    assert gateway.transform("-850", "neg") == "850.0"
-    assert gateway.transform("12.5", "pos") == "12.5"
-    assert gateway.transform("0", "neg") == "0.0", "no negative zero"
+def test_net_power():
+    two = {"energy_sources": [{"type": "grid", "stat_energy_from": "sensor.in", "stat_energy_to": None,
+                               "power_config": {"stat_rate_from": "sensor.p_in", "stat_rate_to": "sensor.p_out"}}]}
+    assert sorted(gateway.automap(two)) == [("currentPower", "sensor.p_in", "+"), ("currentPower", "sensor.p_out", "-"),
+                                            ("electricityUsed1", "sensor.in", None)]
+    h = home()
+    h.set_mapping(two, {})
+    h.update(sensor("sensor.p_in", "1.2", "kW", "power"))
+    assert not [t for t, *_ in h.client.sent if "/currentPower/" in t], "waits until both parts are known"
+    h.update(sensor("sensor.p_out", "2000", "W", "power"))
+    sent = {t: p for t, p, *_ in h.client.sent}
+    assert sent["a/b/c/energyboxx/currentPower/sensor.p_in/state"] == "-800.0", "import minus export, in W"
+    assert sent["a/b/c/energyboxx/currentPower/sensor.p_in/unit_of_measurement"] == "W"
+    assert not any("currentPowerExport" in t for t in sent), "no separate export key any more"
+    h.update(sensor("sensor.p_out", "unavailable", "W", "power"))
+    h.client.sent.clear()
+    h.update(sensor("sensor.p_in", "1.5", "kW", "power"))
+    assert not [t for t, *_ in h.client.sent if t.endswith("/currentPower/sensor.p_in/state")], "no half value"
+
+    manual = home({"power": "sensor.a", "power_export": "sensor.b"}, use_dashboard=False)
+    manual.set_mapping(None, {"sensor.a": sensor("sensor.a", "300", "W", "power"),
+                              "sensor.b": sensor("sensor.b", "100", "W", "power")})
+    assert ("a/b/c/energyboxx/currentPower/sensor.a/state", "200.0") in {(t, p) for t, p, *_ in manual.client.sent}
 
 
 def test_manual_routes():
@@ -153,8 +171,7 @@ def test_mapping_and_publish():
     assert "electricityUsed2" not in h.mapping(), "overriding a tariff field takes over both tariffs"
     assert h.mapping()["currentPower"] == ["sensor.grid_power"]
     sent = {(t, p) for t, p, *_ in h.client.sent}
-    assert ("a/b/c/energyboxx/currentPower/sensor.grid_power/state", "0.0") in sent, "mapping publishes known states"
-    assert ("a/b/c/energyboxx/currentPowerExport/sensor.grid_power/state", "850.0") in sent
+    assert ("a/b/c/energyboxx/currentPower/sensor.grid_power/state", "-850.0") in sent, "signed net power, negative while exporting"
     assert ("a/b/c/energyboxx/currentPower/sensor.grid_power/unit_of_measurement", "W") in sent
 
     h.client.sent.clear()
@@ -182,7 +199,7 @@ def test_mapping_and_publish():
     state, _ = h.latest["sensor.grid_power"]
     h.latest["sensor.grid_power"] = (state, -math.inf)
     h.resend_stale()
-    assert len(h.client.sent) == 4 and h.client.sent[0][1] != state["last_updated"], "resend with a fresh timestamp"
+    assert len(h.client.sent) == 2 and h.client.sent[0][1] != state["last_updated"], "resend with a fresh timestamp"
 
     h.client.sent.clear()
     h.client.connected = False
@@ -202,8 +219,7 @@ def test_mapping_and_publish():
 def test_review_fixes():
     h = home({"power": "sensor.p1_import_w"})
     h.set_mapping(PREFS, {})
-    assert h.mapping().get("currentPower") == ["sensor.p1_import_w"] and "currentPowerExport" not in h.mapping(), \
-        "overriding one side of a split power sensor takes over the pair"
+    assert h.mapping().get("currentPower") == ["sensor.p1_import_w"], "a power field takes over grid power from the dashboard"
 
     h = home()
     h.set_mapping(PREFS, {"sensor.t1_in": sensor("sensor.t1_in", "1")})

@@ -15,11 +15,11 @@ configuration:
     name: Gas
     description: Gas meter sensor.
   power:
-    name: Power from grid
-    description: Power sensor for consumption from the grid (W).
+    name: Grid power
+    description: 'Grid power sensor (W): positive while using power from the grid, negative while returning.'
   power_export:
-    name: Power to grid
-    description: Power sensor for return to the grid (W).
+    name: Return power
+    description: Only with a separate return power sensor (W); it is subtracted from grid power.
   solar:
     name: Solar energy
     description: Solar energy meter readings (kWh), comma-separated.

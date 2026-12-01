@@ -15,11 +15,11 @@ configuration:
     name: Gas
     description: Sensor van de gasmeter.
   power:
-    name: Vermogen van het net
-    description: Vermogenssensor voor afname van het net (W).
+    name: Netvermogen
+    description: 'Vermogenssensor van het net (W): positief bij afname, negatief bij teruglevering.'
   power_export:
-    name: Vermogen naar het net
-    description: Vermogenssensor voor teruglevering aan het net (W).
+    name: Terugleververmogen
+    description: Alleen bij een aparte teruglever-sensor (W); die wordt van het netvermogen afgetrokken.
   solar:
     name: Zonne-energie
     description: Meterstanden van de zonnepanelen (kWh), gescheiden door komma's.
