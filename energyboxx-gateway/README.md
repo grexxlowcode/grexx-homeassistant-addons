@@ -8,7 +8,7 @@ Connects your Home Assistant to the Energyboxx platform:
 
 ## Usage
 
-1. Install the add-on and start it.
+1. Add this repository to Home Assistant, install the add-on and start it (see [Installation](DOCS.md#installation)).
 2. Click **Open web UI** (or **Energyboxx** in the sidebar).
 3. Follow the steps on that page: paste your codes from the Energyboxx platform, check the measurements and save.
 

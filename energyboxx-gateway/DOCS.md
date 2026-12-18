@@ -2,9 +2,14 @@
 
 Requires Home Assistant 2024.11.0 or newer on a 64-bit system (`aarch64` or `amd64`).
 
-## Coming from Flow Params or Remote Access
+## Installation
 
-Those add-ons are no longer in this repository. Install Energyboxx, set it up on its page, then uninstall the old add-on (don't run both: they write the same sensors and dashboard). The community sensors and the "Energyboxx Flow Params" dashboard keep their names.
+1. In Home Assistant, go to **Settings → Apps → App store**, open the **⋮** menu, choose **Repositories** and add `https://github.com/grexxlowcode/grexx-homeassistant-addons`.
+2. Install **Energyboxx** and start it.
+3. Click **Open web UI** (or **Energyboxx** in the sidebar).
+4. Paste the connection code from the Energyboxx platform, check per measurement that the right sensor is chosen, and save. The add-on restarts with the new settings.
+
+Had an older Energyboxx add-on installed? Uninstall it once this one is set up: both write the same sensors and dashboard.
 
 ## Setup page
 
@@ -64,7 +69,7 @@ The add-on subscribes to `energyboxx/<community key>/community/#` on the same co
 With remote access on and a connection code that includes remote access, the add-on opens one outgoing, encrypted connection (a WebSocket on `wss://ha.grexxconnect.com`, port 443) through which Energyboxx support can open this Home Assistant's web interface from the Energyboxx network. Nothing is opened on your router and Home Assistant still asks for a login.
 
 - Home Assistant sees support as a connection from inside your system, so users marked "Can only log in from the local network" can also log in through remote access. Give them strong passwords too.
-- For your safety remote access stops (and tells you why) when Home Assistant lets the add-on's network in without a password (`trusted_networks`) or is not set up yet. It checks this every 15 seconds and pauses while the check cannot run.
+- For your safety remote access stops (and tells you why) when Home Assistant lets the add-on's network in without a password (`trusted_networks`) or is not set up yet, until you fix that and restart the add-on. It checks this every 15 seconds and pauses while the check cannot run.
 - Switch it off on the setup page at any time; the connection ends immediately.
 
 ## How it works
@@ -80,12 +85,15 @@ With remote access on and a connection code that includes remote access, the add
 
 Problems show up as a notification in Home Assistant (the bell in the sidebar), and on the setup page.
 
-- **"not connected: no connection code is set" / "not valid" / "incomplete"** — copy the code again from the Energyboxx platform onto the setup page.
-- **"broker rejected the connection code"** — the code was regenerated or revoked. Copy the new one from the platform.
-- **"nothing is sent to Energyboxx yet"** — set up the Energy dashboard, or choose the sensors on the setup page.
-- **A measurement is missing or wrong** — choose the right sensor on the setup page; the current value next to each choice helps. Set `log_level` to `debug` to see every value sent.
-- **"The Energyboxx tunnel rejected the remote access part of the connection code"** — copy the connection code again from the platform.
-- **"remote access stopped"** — see Remote access above (`trusted_networks` or onboarding).
+- **"Energyboxx is not connected: no connection code is set"** — paste the connection code on the setup page and save.
+- **"…the connection code is not valid" / "…is incomplete"** — the code is damaged, usually because only part of it was copied. Copy it again from the Energyboxx platform onto the setup page.
+- **"the Energyboxx broker rejected the connection code"** — the code was regenerated or revoked. Copy the new one from the platform.
+- **"nothing is sent to Energyboxx yet"** — no sensor is mapped. Set up the Energy dashboard, or choose the sensors on the setup page.
+- **A measurement is missing or wrong** — choose the right sensor on the setup page; the current value next to each choice helps. A sensor without a numeric value and a unit is not sent. Set `log_level` to `debug` to see every value sent.
+- **The setup page says your code does not include remote access** — the connection code has no remote access part. Ask Energyboxx for a code with remote access.
+- **"The Energyboxx tunnel rejected the remote access part of the connection code"** — copy the connection code again from the platform. Still rejected? Contact Energyboxx support.
+- **"Energyboxx remote access stopped: Home Assistant lets this add-on's network log in without a password"** — remove that network from the `trusted_networks` auth provider and restart Home Assistant, then restart the add-on to turn remote access back on.
+- **"Energyboxx remote access stopped: Home Assistant is not set up yet"** — finish Home Assistant onboarding, then restart the add-on.
 
 ## For platform developers: connection code format
 
